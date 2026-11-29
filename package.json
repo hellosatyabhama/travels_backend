@@ -27,7 +27,15 @@
     "migration:run": "typeorm-ts-node-commonjs migration:run -d src/database/data-source.ts",
     "migration:revert": "typeorm-ts-node-commonjs migration:revert -d src/database/data-source.ts",
     "migration:generate": "typeorm-ts-node-commonjs migration:generate -d src/database/data-source.ts",
-    "migration:create": "typeorm migration:create"
+    "migration:create": "typeorm migration:create",
+    "db:generate": "ts-node --transpile-only scripts/db-gen/generate.ts",
+    "db:docs": "ts-node --transpile-only scripts/db-docs/generate-docs.ts",
+    "db:test:reset": "bash scripts/reset-test-db.sh",
+    "seed": "ts-node --transpile-only src/database/seeds/run-seed.ts",
+    "seed:dev": "ts-node --transpile-only src/database/seeds/run-seed.ts --dev-fixtures",
+    "test:db": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config ./test/jest-db.json --runInBand",
+    "db:generate:check": "ts-node --transpile-only scripts/db-gen/generate.ts --check",
+    "db:lock": "ts-node --transpile-only scripts/db-gen/lock-migrations.ts"
   },
   "dependencies": {
     "@fastify/compress": "^9.3.1",

@@ -63,6 +63,7 @@ import { LoggerModule } from './infrastructure/logger/logger.module';
 import { OutboxModule } from './infrastructure/outbox/outbox.module';
 import { CacheModule } from './infrastructure/cache/cache.module';
 import { SecurityModule } from './infrastructure/security/security.module';
+import { IdempotencyModule } from './infrastructure/idempotency/idempotency.module';
 
 
 @Module({
@@ -135,6 +136,7 @@ import { SecurityModule } from './infrastructure/security/security.module';
     OutboxModule,
     CacheModule,
     SecurityModule,
+    IdempotencyModule,
   ],
   controllers: [AppController],
   providers: [AppService],
