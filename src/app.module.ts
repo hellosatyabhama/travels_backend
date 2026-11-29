@@ -1,3 +1,5 @@
+﻿import { ConfigModule } from '@nestjs/config';
+import { envValidationSchema } from './config/env.validation';
 import { Module } from '@nestjs/common';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -64,6 +66,15 @@ import { SecurityModule } from './infrastructure/security/security.module';
 
 @Module({
   imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      cache: true,
+      validate: (config: Record<string, unknown>) => {
+        const { error, value } = envValidationSchema.validate(config, { abortEarly: false });
+        if (error) { throw new Error(error.message); }
+        return value;
+      },
+    }),
     AuthModule,
     UsersModule,
     RolesModule,
@@ -128,3 +139,5 @@ import { SecurityModule } from './infrastructure/security/security.module';
   providers: [AppService],
 })
 export class AppModule {}
+
+
