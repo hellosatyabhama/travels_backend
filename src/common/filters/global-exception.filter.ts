@@ -1,0 +1,123 @@
+﻿import {
+  ArgumentsHost,
+  Catch,
+  ExceptionFilter,
+  HttpException,
+  HttpStatus,
+  Injectable,
+} from '@nestjs/common';
+import {
+  FastifyReply,
+  FastifyRequest,
+} from 'fastify';
+import { ErrorCode } from '../constants/error-codes';
+import { getRequestId } from '../utils/request-id.util';
+import {
+  AppLoggerService,
+} from '../../infrastructure/logger/app-logger.service';
+
+@Injectable()
+@Catch()
+export class GlobalExceptionFilter
+  implements ExceptionFilter
+{
+  constructor(
+    private readonly logger: AppLoggerService,
+  ) {}
+
+  catch(exception: unknown, host: ArgumentsHost) {
+    const context = host.switchToHttp();
+    const request = context.getRequest<FastifyRequest>();
+    const reply = context.getResponse<FastifyReply>();
+
+    if (reply.sent) {
+      return;
+    }
+
+    let status = HttpStatus.INTERNAL_SERVER_ERROR;
+
+    let code: string = ErrorCode.INTERNAL_SERVER_ERROR;
+    let message = 'An unexpected error occurred';
+    let details: unknown;
+
+    if (exception instanceof HttpException) {
+      status = exception.getStatus();
+
+      const response = exception.getResponse();
+
+      code = this.resolveCode(status);
+
+      if (status < 500) {
+        if (typeof response === 'string') {
+          message = response;
+        } else {
+          const body = response as Record<string, unknown>;
+
+          if (Array.isArray(body.message)) {
+            code = ErrorCode.VALIDATION_ERROR;
+            message = 'Request validation failed';
+            details = body.message;
+          } else if (typeof body.message === 'string') {
+            message = body.message;
+          } else {
+            message = exception.message;
+          }
+        }
+      } else if (status === 503) {
+        message = 'Service temporarily unavailable';
+      }
+    }
+
+    const requestId = getRequestId(request);
+
+    if (status >= 500) {
+      this.logger.error(
+        `Request failed: ${requestId}; status=${status}`,
+        GlobalExceptionFilter.name,
+      );
+    }
+
+    const route = request.routeOptions?.url ?? '';
+
+    if (
+      status === 503 &&
+      /\/health(?:\/ready)?$/.test(route) &&
+      exception instanceof HttpException
+    ) {
+      reply.status(status).send(exception.getResponse());
+      return;
+    }
+
+    reply.status(status).send({
+      success: false,
+      error: {
+        code,
+        message,
+        ...(details !== undefined ? { details } : {}),
+      },
+      meta: {
+        requestId,
+        timestamp: new Date().toISOString(),
+      },
+    });
+  }
+
+  private resolveCode(status: number): string {
+    const codes: Record<number, string> = {
+      400: ErrorCode.BAD_REQUEST,
+      401: ErrorCode.UNAUTHORIZED,
+      403: ErrorCode.FORBIDDEN,
+      404: ErrorCode.NOT_FOUND,
+      405: ErrorCode.METHOD_NOT_ALLOWED,
+      409: ErrorCode.CONFLICT,
+      413: ErrorCode.PAYLOAD_TOO_LARGE,
+      415: ErrorCode.UNSUPPORTED_MEDIA_TYPE,
+      422: ErrorCode.UNPROCESSABLE_ENTITY,
+      429: ErrorCode.RATE_LIMIT_EXCEEDED,
+      500: ErrorCode.INTERNAL_SERVER_ERROR,
+      503: ErrorCode.SERVICE_UNAVAILABLE,
+    };
+
+    return codes[status] ?? ErrorCode.HTTP_ERROR;
+  }
+}

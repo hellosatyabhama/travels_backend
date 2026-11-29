@@ -1,4 +1,11 @@
-import { Module } from '@nestjs/common';
+﻿import { Global, Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { AppLoggerService } from './app-logger.service';
 
-@Module({})
+@Global()
+@Module({
+  imports: [ConfigModule],
+  providers: [AppLoggerService],
+  exports: [AppLoggerService],
+})
 export class LoggerModule {}

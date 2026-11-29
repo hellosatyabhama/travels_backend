@@ -1,6 +1,8 @@
 ﻿import Joi from 'joi';
 
 export const envValidationSchema = Joi.object({
+  RATE_LIMIT_MAX: Joi.number().integer().positive().default(120),
+  RATE_LIMIT_WINDOW_SECONDS: Joi.number().integer().positive().default(60),
   NODE_ENV: Joi.string()
     .valid('development', 'test', 'production')
     .default('development'),
@@ -30,3 +32,4 @@ export const envValidationSchema = Joi.object({
     .valid('fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent')
     .default('info'),
 }).unknown(true);
+

@@ -1,4 +1,6 @@
-﻿import {
+﻿import { SkipRateLimit } from '../../common/decorators/skip-rate-limit.decorator';
+import { RawResponse } from '../../common/decorators/raw-response.decorator';
+import {
   Controller,
   Get,
   ServiceUnavailableException,
@@ -7,6 +9,8 @@ import { ApiTags } from '@nestjs/swagger';
 import { HealthService } from './health.service';
 
 @ApiTags('Health')
+@RawResponse()
+@SkipRateLimit()
 @Controller('health')
 export class HealthController {
   constructor(
@@ -34,3 +38,4 @@ export class HealthController {
     return result;
   }
 }
+

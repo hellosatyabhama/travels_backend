@@ -1,4 +1,6 @@
-﻿import { ValidationPipe } from '@nestjs/common';
+﻿import { registerRequestHooks } from './request-hooks';
+import { AppLoggerService } from '../infrastructure/logger/app-logger.service';
+import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
@@ -7,6 +9,13 @@ import compress from '@fastify/compress';
 import multipart from '@fastify/multipart';
 
 export async function configureApp(app: NestFastifyApplication) {
+  const appLogger = app.get(AppLoggerService);
+  app.useLogger(appLogger);
+
+  registerRequestHooks(
+    app.getHttpAdapter().getInstance(),
+    appLogger,
+  );
   const config = app.get(ConfigService);
 
   const prefix = config.get<string>('API_PREFIX', 'v1');
@@ -73,3 +82,4 @@ export async function configureApp(app: NestFastifyApplication) {
 
   app.enableShutdownHooks();
 }
+
