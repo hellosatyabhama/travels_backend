@@ -1,4 +1,4 @@
-﻿import { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import { DataSourceOptions } from 'typeorm';
 import { join } from 'node:path';
 
@@ -15,6 +15,7 @@ export function databaseOptions(
 
     entities: [
       join(__dirname, '../modules/**/*.entity{.ts,.js}'),
+      join(__dirname, '../infrastructure/**/*.entity{.ts,.js}'),
     ],
 
     migrations: [

@@ -1,6 +1,7 @@
-﻿import Joi from 'joi';
+import Joi from 'joi';
 
 export const envValidationSchema = Joi.object({
+  OUTBOX_DISPATCH_ENABLED: Joi.boolean().default(false),
   RATE_LIMIT_MAX: Joi.number().integer().positive().default(120),
   RATE_LIMIT_WINDOW_SECONDS: Joi.number().integer().positive().default(60),
   NODE_ENV: Joi.string()
