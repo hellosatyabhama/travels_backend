@@ -10,7 +10,7 @@
 coverage/
 logs/
 
-storage/
+/storage/
 *.log
 .env.*
 !.env.example
