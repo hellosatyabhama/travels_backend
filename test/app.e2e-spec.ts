@@ -1,4 +1,6 @@
-﻿import { Test, TestingModule } from '@nestjs/testing';
+﻿jest.setTimeout(30000);
+
+import { Test, TestingModule } from '@nestjs/testing';
 import {
   FastifyAdapter,
   NestFastifyApplication,
@@ -57,3 +59,4 @@ describe('Application foundation (e2e)', () => {
     }
   });
 });
+

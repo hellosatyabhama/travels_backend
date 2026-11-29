@@ -1,4 +1,5 @@
-﻿import { ConfigModule } from '@nestjs/config';
+﻿import { DatabaseModule } from './database/database.module';
+import { ConfigModule } from '@nestjs/config';
 import { envValidationSchema } from './config/env.validation';
 import { Module } from '@nestjs/common';
 import { AppController } from './app.controller';
@@ -127,7 +128,7 @@ import { SecurityModule } from './infrastructure/security/security.module';
     UploadsModule,
     WebhooksModule,
     HealthModule,
-    RedisModule,
+    DatabaseModule,    RedisModule,
     QueueModule,
     StorageModule,
     LoggerModule,
@@ -139,5 +140,6 @@ import { SecurityModule } from './infrastructure/security/security.module';
   providers: [AppService],
 })
 export class AppModule {}
+
 
 
