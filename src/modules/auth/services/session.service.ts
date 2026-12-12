@@ -8,7 +8,7 @@ import { TokenService } from '../tokens/token.service';
 import type { AuthenticationMethodRef, ClientContext, DeviceInfo, TokenPair } from '../auth.types';
 
 export type SessionAuthMethod = 'google' | 'email_password' | 'mobile_password';
-export type SessionRevokeReason = 'logout' | 'logout_all' | 'password_changed' | 'reuse_detected' | 'admin_revoked' | 'expired' | 'mfa_reset';
+export type SessionRevokeReason = 'logout' | 'logout_all' | 'password_changed' | 'reuse_detected' | 'admin_revoked' | 'expired' | 'mfa_reset' | 'email_changed';
 
 export interface SessionView {
   id: string;

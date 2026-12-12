@@ -22,6 +22,7 @@ import { AccountService } from './services/account.service';
 import { AdminAccountService } from './services/admin-account.service';
 import { AuthRateLimiter } from './services/auth-rate-limiter.service';
 import { EmailVerificationService } from './services/email-verification.service';
+import { EmailChangeService } from './services/email-change.service';
 import { GoogleAuthService } from './services/google-auth.service';
 import { IdentityService } from './services/identity.service';
 import { LoginService } from './services/login.service';
@@ -42,7 +43,7 @@ import { TokenService } from './tokens/token.service';
   controllers: [AuthController, SessionsAuthController, IdentitiesController, MfaController, AdminAuthController],
   providers: [
     AuthConfig, SecretBoxService, JwtKeyService, TokenService, PasswordService, AuthAuditService, AuthRateLimiter,
-    AccountService, SessionService, RefreshTokenService, RegistrationService, LoginService, GoogleAuthService, EmailVerificationService,
+    AccountService, SessionService, RefreshTokenService, RegistrationService, LoginService, GoogleAuthService, EmailVerificationService, EmailChangeService,
     PasswordRecoveryService, IdentityService, MfaService, StepUpService, AdminAccountService, AuthorizationService, PartnerAccessService,
     TokenTransport, AuthMailQueue, AuthMailProcessor,
     { provide: GoogleIdentityVerifier, useClass: GoogleLibraryVerifier },

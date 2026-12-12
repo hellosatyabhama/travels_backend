@@ -1,6 +1,6 @@
 # Master ERD
 
-_Generated from the live schema: 165 tables, 378 foreign keys. Column lists are abbreviated; each domain document has its own diagram._
+_Generated from the live schema: 166 tables, 380 foreign keys. Column lists are abbreviated; each domain document has its own diagram._
 
 ## Domain dependency overview
 
@@ -26,6 +26,7 @@ flowchart LR
   bookings --> pricing
   bookings --> quotations
   catalogue --> administration
+  customers --> administration
   customers --> identity
   fleet --> administration
   fleet --> bookings

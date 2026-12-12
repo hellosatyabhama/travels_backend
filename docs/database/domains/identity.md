@@ -1,6 +1,6 @@
 # Identity and access
 
-_Generated: 15 tables. See the [data dictionary](../data-dictionary.md) for every column._
+_Generated: 16 tables. See the [data dictionary](../data-dictionary.md) for every column._
 
 ## ERD
 
@@ -25,6 +25,16 @@ erDiagram
     bpchar identifier_hash
     inet ip_address
     text user_agent
+  }
+  email_change_requests {
+    uuid id
+    uuid user_id
+    citext current_email
+    citext new_email
+    bpchar token_hash
+    timestamptz expires_at
+    timestamptz consumed_at
+    timestamptz created_at
   }
   email_verification_tokens {
     uuid id
@@ -145,6 +155,7 @@ erDiagram
   users ||--o{ auth_identities : "user_id"
   user_sessions ||--o{ authentication_events : "session_id"
   users ||--o{ authentication_events : "user_id"
+  users ||--o{ email_change_requests : "user_id"
   users ||--o{ email_verification_tokens : "user_id"
   user_mfa ||--o{ mfa_recovery_codes : "user_mfa_id"
   users ||--o{ mfa_reset_events : "reset_by"
@@ -171,6 +182,7 @@ erDiagram
 |---|---|---|
 | `auth_identities` | master | Login methods per user (google, email+password, mobile+password). Google uses the immutable provider subject; accounts are never merged on email alone. |
 | `authentication_events` | audit | Append-only authentication audit trail (logins, failures, MFA, token reuse). |
+| `email_change_requests` | transactional | Pending email address changes: hashed single-use token bound to the account, its current address and the requested address. The account email changes only when the token is confirmed. |
 | `email_verification_tokens` | transactional | Hashed single-use email verification tokens. |
 | `mfa_recovery_codes` | master | Hashed single-use MFA recovery codes. |
 | `mfa_reset_events` | audit | Append-only history of MFA resets. |

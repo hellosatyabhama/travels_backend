@@ -149,7 +149,7 @@ Append-only authentication audit trail (logins, failures, MFA, token reuse).
 **Constraints**
 
 - `ck_authentication_events_auth_method` (check): `CHECK ((auth_method = ANY (ARRAY['google'::text, 'email_password'::text, 'mobile_password'::text, 'totp'::text, 'recovery_code'::text])))`
-- `ck_authentication_events_event_type` (check): `CHECK ((event_type = ANY (ARRAY['login_succeeded'::text, 'login_failed'::text, 'logout'::text, 'token_refreshed'::text, 'refresh_reuse_detected'::text, 'password_changed'::text, 'password_reset_requested'::text, 'password_reset_completed'::text, 'email_verified'::text, 'mfa_enrolled'::text, 'mfa_verified'::text, 'mfa_failed'::text, 'mfa_reset'::text, 'recovery_code_used'::text, 'session_revoked'::text, 'account_locked'::text, 'account_linked'::text, 'account_unlinked'::text, 'contact_claim_released'::text, 'contact_verified'::text, 'step_up_succeeded'::text, 'step_up_failed'::text])))`
+- `ck_authentication_events_event_type` (check): `CHECK ((event_type = ANY (ARRAY['login_succeeded'::text, 'login_failed'::text, 'logout'::text, 'token_refreshed'::text, 'refresh_reuse_detected'::text, 'password_changed'::text, 'password_reset_requested'::text, 'password_reset_completed'::text, 'email_verified'::text, 'mfa_enrolled'::text, 'mfa_verified'::text, 'mfa_failed'::text, 'mfa_reset'::text, 'recovery_code_used'::text, 'session_revoked'::text, 'account_locked'::text, 'account_linked'::text, 'account_unlinked'::text, 'contact_claim_released'::text, 'contact_verified'::text, 'step_up_succeeded'::text, 'step_up_failed'::text, 'registration_completed'::text, 'google_authenticated'::text, 'email_verification_requested'::text, 'password_set'::text, 'recovery_codes_regenerated'::text, 'account_provisioned'::text, 'authorization_denied'::text, 'role_changed'::text, 'email_change_requested'::text, 'email_changed'::text])))`
 - `ck_authentication_events_identifier_hash_fmt` (check): `CHECK ((identifier_hash ~ '^[0-9a-f]{64}$'::text))`
 
 **Triggers:** `trg_authentication_events_append_only`
@@ -1042,6 +1042,7 @@ Customer domain profile linked 1:1 to a centralised user. No credentials stored 
 | created_at | timestamptz | no | now() |  |
 | updated_at | timestamptz | no | now() |  |
 | deleted_at | timestamptz | yes |  |  |
+| profile_photo_file_id | uuid | yes |  | FK to stored_files |
 
 **Constraints**
 
@@ -1328,12 +1329,12 @@ Driver domain profile. Approval/eligibility is independent of authentication sta
 | id | uuid | no | gen_random_uuid() | PK |
 | user_id | uuid | no |  | FK to users |
 | fleet_partner_id | uuid | yes |  | FK to fleet_partners |
-| licence_number_encrypted | text | no |  |  |
-| licence_number_hash | bpchar(64) | no |  |  |
-| licence_number_last4 | varchar(4) | no |  |  |
+| licence_number_encrypted | text | yes |  |  |
+| licence_number_hash | bpchar(64) | yes |  |  |
+| licence_number_last4 | varchar(4) | yes |  |  |
 | licence_class | varchar(30) | yes |  |  |
 | licence_issued_on | date | yes |  |  |
-| licence_valid_until | date | no |  |  |
+| licence_valid_until | date | yes |  |  |
 | approval_status | text | no | 'pending_documents'::text |  |
 | eligibility_status | text | no | 'ineligible'::text |  |
 | eligibility_reason | varchar(200) | yes |  |  |
@@ -1355,9 +1356,11 @@ Driver domain profile. Approval/eligibility is independent of authentication sta
 - `ck_driver_profiles_availability_status` (check): `CHECK ((availability_status = ANY (ARRAY['offline'::text, 'online'::text])))`
 - `ck_driver_profiles_eligibility_status` (check): `CHECK ((eligibility_status = ANY (ARRAY['ineligible'::text, 'eligible'::text])))`
 - `ck_driver_profiles_eligible_requires_approval` (check): `CHECK (((eligibility_status <> 'eligible'::text) OR (approval_status = 'approved'::text)))`
+- `ck_driver_profiles_licence_all_or_none` (check): `CHECK ((((licence_number_encrypted IS NULL) = (licence_number_hash IS NULL)) AND ((licence_number_hash IS NULL) = (licence_number_last4 IS NULL))))`
 - `ck_driver_profiles_licence_number_hash_fmt` (check): `CHECK ((licence_number_hash ~ '^[0-9a-f]{64}$'::text))`
 - `ck_driver_profiles_rating_count_nonneg` (check): `CHECK ((rating_count >= 0))`
 - `ck_driver_profiles_rating_range` (check): `CHECK (((rating_average IS NULL) OR ((rating_average >= (1)::numeric) AND (rating_average <= (5)::numeric))))`
+- `ck_driver_profiles_review_requires_licence` (check): `CHECK (((approval_status = ANY (ARRAY['pending_documents'::text, 'changes_requested'::text, 'rejected'::text, 'suspended'::text])) OR ((licence_number_hash IS NOT NULL) AND (licence_valid_until IS NOT NULL))))`
 
 **Triggers:** `trg_driver_profiles_updated_at`
 
@@ -1407,6 +1410,27 @@ Standing driver-to-vehicle assignments. No overlapping active assignment per dri
 - `ex_driver_vehicle_assignments_vehicle_no_overlap` (exclusion): `EXCLUDE USING gist (vehicle_id WITH =, valid_during WITH &&) WHERE ((status = 'active'::text))`
 
 **Triggers:** `trg_driver_vehicle_assignments_updated_at`
+
+## `email_change_requests`
+
+Pending email address changes: hashed single-use token bound to the account, its current address and the requested address. The account email changes only when the token is confirmed.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| id | uuid | no | gen_random_uuid() | PK |
+| user_id | uuid | no |  | FK to users |
+| current_email | citext | no |  |  |
+| new_email | citext | no |  |  |
+| token_hash | bpchar(64) | no |  |  |
+| expires_at | timestamptz | no |  |  |
+| consumed_at | timestamptz | yes |  |  |
+| created_at | timestamptz | no | now() |  |
+
+**Constraints**
+
+- `ck_email_change_requests_emails_differ` (check): `CHECK ((current_email <> new_email))`
+- `ck_email_change_requests_expires_after_created` (check): `CHECK ((expires_at > created_at))`
+- `ck_email_change_requests_token_hash_fmt` (check): `CHECK ((token_hash ~ '^[0-9a-f]{64}$'::text))`
 
 ## `email_verification_tokens`
 
@@ -4178,7 +4202,7 @@ Device sessions. device_id is client-asserted metadata, NOT cryptographic device
 - `ck_user_sessions_expires_after_created` (check): `CHECK ((expires_at > created_at))`
 - `ck_user_sessions_platform` (check): `CHECK ((platform = ANY (ARRAY['android'::text, 'ios'::text, 'web'::text, 'other'::text])))`
 - `ck_user_sessions_revocation_pair` (check): `CHECK (((revoked_at IS NULL) = (revoked_reason IS NULL)))`
-- `ck_user_sessions_revoked_reason` (check): `CHECK ((revoked_reason = ANY (ARRAY['logout'::text, 'logout_all'::text, 'password_changed'::text, 'reuse_detected'::text, 'admin_revoked'::text, 'expired'::text, 'mfa_reset'::text])))`
+- `ck_user_sessions_revoked_reason` (check): `CHECK ((revoked_reason = ANY (ARRAY['logout'::text, 'logout_all'::text, 'password_changed'::text, 'reuse_detected'::text, 'admin_revoked'::text, 'expired'::text, 'mfa_reset'::text, 'email_changed'::text])))`
 
 **Triggers:** `trg_user_sessions_updated_at`
 

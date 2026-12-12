@@ -99,8 +99,9 @@ export const m03: MigrationSpec = {
         'date_of_birth date null',
         "marketing_opt_in boolean d=false",
         'deletion_requested_at timestamptz null',
+        'profile_photo_file_id uuid null fk=stored_files:setnull',
       ],
-      ix: ['status: profile_status | deleted_at IS NULL'],
+      ix: ['status: profile_status | deleted_at IS NULL', 'u:profile_photo_file: profile_photo_file_id | profile_photo_file_id IS NOT NULL'],
     },
     {
       name: 'customer_status_history', module: 'customers', kind: 'historical', std: '', appendOnly: true,

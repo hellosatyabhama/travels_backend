@@ -1,6 +1,6 @@
 # Indexing strategy
 
-_Generated counts: 692 indexes (133 unique, 8 spatial GiST)._
+_Generated counts: 697 indexes (136 unique, 8 spatial GiST)._
 
 ## Principles
 
@@ -179,6 +179,7 @@ _Generated counts: 692 indexes (133 unique, 8 spatial GiST)._
 | customer_preferences | `pk_customer_preferences` | `UNIQUE customer_preferences USING btree (customer_id)` |
 | customer_profiles | `ix_customer_profiles_status` | `customer_profiles USING btree (profile_status) WHERE (deleted_at IS NULL)` |
 | customer_profiles | `pk_customer_profiles` | `UNIQUE customer_profiles USING btree (id)` |
+| customer_profiles | `uq_customer_profiles_profile_photo_file` | `UNIQUE customer_profiles USING btree (profile_photo_file_id) WHERE (profile_photo_file_id IS NOT NULL)` |
 | customer_profiles | `uq_customer_profiles_user_id` | `UNIQUE customer_profiles USING btree (user_id)` |
 | customer_status_history | `ix_customer_status_history_changed_by_fk` | `customer_status_history USING btree (changed_by)` |
 | customer_status_history | `ix_customer_status_history_customer_time` | `customer_status_history USING btree (customer_id, occurred_at DESC)` |
@@ -242,6 +243,9 @@ _Generated counts: 692 indexes (133 unique, 8 spatial GiST)._
 | driver_vehicle_assignments | `ix_driver_vehicle_assignments_driver_id_fk` | `driver_vehicle_assignments USING btree (driver_id)` |
 | driver_vehicle_assignments | `ix_driver_vehicle_assignments_vehicle` | `driver_vehicle_assignments USING btree (vehicle_id)` |
 | driver_vehicle_assignments | `pk_driver_vehicle_assignments` | `UNIQUE driver_vehicle_assignments USING btree (id)` |
+| email_change_requests | `pk_email_change_requests` | `UNIQUE email_change_requests USING btree (id)` |
+| email_change_requests | `uq_email_change_requests_one_pending_per_user` | `UNIQUE email_change_requests USING btree (user_id) WHERE (consumed_at IS NULL)` |
+| email_change_requests | `uq_email_change_requests_token_hash` | `UNIQUE email_change_requests USING btree (token_hash)` |
 | email_verification_tokens | `ix_email_verification_tokens_user_pending` | `email_verification_tokens USING btree (user_id, expires_at) WHERE (consumed_at IS NULL)` |
 | email_verification_tokens | `pk_email_verification_tokens` | `UNIQUE email_verification_tokens USING btree (id)` |
 | email_verification_tokens | `uq_email_verification_tokens_token_hash` | `UNIQUE email_verification_tokens USING btree (token_hash)` |
@@ -365,6 +369,7 @@ _Generated counts: 692 indexes (133 unique, 8 spatial GiST)._
 | notifications | `uq_notifications_dedupe_key` | `UNIQUE notifications USING btree (dedupe_key)` |
 | outbox_events | `idx_outbox_aggregate` | `outbox_events USING btree (aggregate_type, aggregate_id)` |
 | outbox_events | `idx_outbox_pending` | `outbox_events USING btree (available_at, created_at) WHERE ((status)::text = 'pending'::text)` |
+| outbox_events | `idx_outbox_pending_type` | `outbox_events USING btree (event_type, created_at) WHERE ((status)::text = 'pending'::text)` |
 | outbox_events | `outbox_events_pkey` | `UNIQUE outbox_events USING btree (id)` |
 | package_exclusions | `ix_package_exclusions_package_id_fk` | `package_exclusions USING btree (package_id)` |
 | package_exclusions | `pk_package_exclusions` | `UNIQUE package_exclusions USING btree (id)` |

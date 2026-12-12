@@ -37,6 +37,8 @@ export const AuthenticationEventEventType = {
   ACCOUNT_PROVISIONED: 'account_provisioned',
   AUTHORIZATION_DENIED: 'authorization_denied',
   ROLE_CHANGED: 'role_changed',
+  EMAIL_CHANGE_REQUESTED: 'email_change_requested',
+  EMAIL_CHANGED: 'email_changed',
 } as const;
 export type AuthenticationEventEventType = (typeof AuthenticationEventEventType)[keyof typeof AuthenticationEventEventType];
 

@@ -22,5 +22,6 @@ export const UserSessionRevokedReason = {
   ADMIN_REVOKED: 'admin_revoked',
   EXPIRED: 'expired',
   MFA_RESET: 'mfa_reset',
+  EMAIL_CHANGED: 'email_changed',
 } as const;
 export type UserSessionRevokedReason = (typeof UserSessionRevokedReason)[keyof typeof UserSessionRevokedReason];

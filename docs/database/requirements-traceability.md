@@ -4,7 +4,7 @@ Maps each SRS requirement (`Travel_Booking_Platform_Requirements`) to the schema
 
 | Req | Supported by | Status |
 |---|---|---|
-| CUS-01 mobile OTP / profile / addresses / contacts / preferences | `users`, `auth_identities`, `customer_profiles`, `customer_addresses`, `emergency_contacts`, `customer_preferences`, `notification_preferences`. OTP delivery is configurable (`AUTH_SMS_OTP_ENABLED=false`); mobile+password is the launch method | Schema |
+| CUS-01 mobile OTP / profile / addresses / contacts / preferences | `users`, `auth_identities`, `customer_profiles`, `customer_addresses`, `emergency_contacts`, `customer_preferences`, `notification_preferences`. OTP delivery is configurable (`AUTH_SMS_OTP_ENABLED=false`); mobile+password is the launch method | Schema; **Phase 10 API**: `/me`, `/me/addresses`, `/me/emergency-contacts`, `/me/preferences`, `/me/privacy` (`docs/customers/`); email change via `/auth/email/change/*` (Phase 10.19, table `email_change_requests`) |
 | CUS-02 trip types | `service_types` (seeded), `bookings.service_type_id`, `quotes.service_type_id` | Schema + seed |
 | CUS-03 locations, stops, passengers, luggage, instructions | `booking_stops`, `quote_stops`, `search_request_stops`, `booking_passengers`, `booking_requirements`, `bookings.passenger_count`, luggage counts, `special_instructions` | Schema |
 | CUS-04 autocomplete / saved addresses | `places` (geometry + GiST), `customer_addresses` | Schema (autocomplete provider is Phase 9+) |
@@ -13,7 +13,7 @@ Maps each SRS requirement (`Travel_Booking_Platform_Requirements`) to the schema
 | CUS-07 reference, assigned driver and vehicle, status | `bookings.booking_number`, `booking_assignments`, `booking_status_history` | Schema |
 | CUS-08 changes and cancellations with price difference | `booking_change_requests`, `booking_change_items`, `booking_change_history`, `booking_reschedule_requests`, `booking_cancellations`, `cancellation_charges`, `cancellation_policy_rules`, `rescheduling_policy_rules` | Schema |
 | CUS-09 history, invoices, ratings, support | `bookings`, `invoices`, `reviews`, `support_tickets` | Schema |
-| CUS-10 deletion requests | `account_deletion_requests`, `users.deleted_at`, retention notes | Schema; **Business decision** on retention periods |
+| CUS-10 deletion requests | `account_deletion_requests`, `users.deleted_at`, retention notes | Schema; **Business decision** on retention periods; Phase 10 records requests only (`/me/deletion-request`), no erasure |
 | BKG-01 explicit booking states | `bookings.booking_status` (CHECK), `payment_status` | Schema |
 | BKG-02 unique reference, status history with actor | `fn_generate_reference`, `bookings.booking_number` unique, `booking_status_history` | Tested |
 | BKG-03 inventory hold, atomic confirmation | `inventory_pools`, `inventory_holds`, `inventory_reservations`, `fn_allocate_inventory_hold`, `fn_convert_hold_to_reservation`, `fn_reclaim_expired_holds` | Tested incl. concurrency |

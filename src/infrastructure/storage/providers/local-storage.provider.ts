@@ -14,6 +14,7 @@ import {
   stat,
   lstat,
   realpath,
+  readdir,
 } from 'node:fs/promises';
 import {
   resolve,
@@ -27,6 +28,8 @@ import {
   StorageCategories,
   StoreFileInput,
   StoredFile,
+  StorageCategory,
+  StorageListPage,
 } from '../interfaces/storage-provider.interface';
 
 @Injectable()
@@ -153,6 +156,48 @@ export class LocalStorageProvider
         throw error;
       }
     }
+  }
+
+  async list(
+    category: StorageCategory,
+    opts: { cursor?: string | null; limit: number },
+  ): Promise<StorageListPage> {
+    if (!StorageCategories.includes(category)) {
+      throw new BadRequestException('Invalid storage category');
+    }
+
+    const dir = resolve(this.root, category);
+    const names = (await readdir(dir))
+      .filter((n) =>
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(pdf|jpg|jpeg|png)$/i.test(n),
+      )
+      .sort();
+    const after = opts.cursor
+      ? names.findIndex((n) => `${category}/${n}` > opts.cursor!)
+      : 0;
+    const slice = after < 0 ? [] : names.slice(after, after + opts.limit);
+    const items: StorageListPage['items'] = [];
+
+    for (const name of slice) {
+      try {
+        const info = await lstat(resolve(dir, name));
+        if (info.isFile() && !info.isSymbolicLink()) {
+          items.push({
+            key: `${category}/${name}`,
+            size: info.size,
+            modifiedAt: info.mtime,
+          });
+        }
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+          throw error;
+        }
+      }
+    }
+
+    const last = slice.length ? `${category}/${slice[slice.length - 1]}` : null;
+    const more = after >= 0 && after + opts.limit < names.length;
+    return { items, nextCursor: more ? last : null };
   }
 
   private async safePath(key: string): Promise<string> {

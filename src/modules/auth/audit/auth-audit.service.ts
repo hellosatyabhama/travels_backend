@@ -10,7 +10,7 @@ export type AuthEventType =
   | 'mfa_reset' | 'recovery_code_used' | 'session_revoked' | 'account_locked' | 'account_linked' | 'account_unlinked'
   | 'contact_claim_released' | 'contact_verified' | 'step_up_succeeded' | 'step_up_failed' | 'registration_completed'
   | 'google_authenticated' | 'email_verification_requested' | 'password_set' | 'recovery_codes_regenerated'
-  | 'account_provisioned' | 'authorization_denied' | 'role_changed';
+  | 'account_provisioned' | 'authorization_denied' | 'role_changed' | 'email_change_requested' | 'email_changed';
 
 export type AuthMethodType = 'google' | 'email_password' | 'mobile_password' | 'totp' | 'recovery_code';
 

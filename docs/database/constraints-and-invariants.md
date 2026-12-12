@@ -1,6 +1,6 @@
 # Constraints and invariants
 
-_Generated counts: 166 primary keys, 378 foreign keys, 595 checks, 14 exclusion constraints, 187 triggers, 25 functions._
+_Generated counts: 167 primary keys, 380 foreign keys, 600 checks, 14 exclusion constraints, 187 triggers, 25 functions._
 
 ## Exclusion constraints
 

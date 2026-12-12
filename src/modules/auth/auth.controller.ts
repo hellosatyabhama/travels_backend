@@ -7,11 +7,12 @@ import { AuthAuditService } from './audit/auth-audit.service';
 import type { AuthPrincipal, ClientContext } from './auth.types';
 import { sha256Hex } from './crypto/token.util';
 import { AuthenticatedDto, MessageDto } from './dto/common.dto';
-import { ChangePasswordDto, EmailRequestDto, GoogleAuthDto, LoginDto, RefreshDto, RegisterDto, ResetPasswordDto, StepUpDto, TokenDto } from './dto/auth.dto';
+import { ChangeEmailDto, ChangePasswordDto, EmailRequestDto, GoogleAuthDto, LoginDto, RefreshDto, RegisterDto, ResetPasswordDto, StepUpDto, TokenDto } from './dto/auth.dto';
 import { MeDto, MfaEnrollmentRequiredDto, MfaRequiredDto, StepUpResultDto } from './dto/responses.dto';
-import { ClientCtx, CurrentSession, CurrentUser, Public } from './authorization/decorators';
+import { ClientCtx, CurrentSession, CurrentUser, Public, RequireRecentAuth } from './authorization/decorators';
 import { AuthorizationService } from './authorization/authorization.service';
 import { EmailVerificationService } from './services/email-verification.service';
+import { EmailChangeService } from './services/email-change.service';
 import { GoogleAuthService } from './services/google-auth.service';
 import { LoginService } from './services/login.service';
 import { PasswordRecoveryService } from './services/password-recovery.service';
@@ -34,6 +35,7 @@ export class AuthController {
     private readonly google: GoogleAuthService,
     private readonly refresh: RefreshTokenService,
     private readonly verification: EmailVerificationService,
+    private readonly emailChange: EmailChangeService,
     private readonly recovery: PasswordRecoveryService,
     private readonly stepUp: StepUpService,
     private readonly sessions: SessionService,
@@ -137,6 +139,20 @@ export class AuthController {
   @ApiOkResponse({ type: MessageDto })
   confirmVerification(@Body() dto: TokenDto, @ClientCtx() ctx: ClientContext) {
     return this.verification.confirm(dto.token, ctx);
+  }
+
+  @ApiBearerAuth() @RateLimit(5, 60) @RequireRecentAuth() @Post('email/change/request') @HttpCode(202)
+  @ApiOperation({ summary: 'Request an email address change', description: 'Requires recent step-up. A single-use token is sent to the NEW address; the account email, login identity and sessions are unchanged until it is confirmed. A previous pending request is superseded. The response is identical whether or not the address is available. The current verified address is notified.' })
+  @ApiOkResponse({ type: MessageDto })
+  requestEmailChange(@Body() dto: ChangeEmailDto, @CurrentUser() p: AuthPrincipal, @ClientCtx() ctx: ClientContext) {
+    return this.emailChange.request(p.userId, p.sessionId!, dto.newEmail, ctx);
+  }
+
+  @Public() @RateLimit(20, 60) @Post('email/change/confirm') @HttpCode(200)
+  @ApiOperation({ summary: 'Confirm an email address change', description: 'Proves ownership of the new mailbox. Atomically replaces the account email and email login identity, voids other credential tokens and revokes ALL sessions (sign in again). Single use, bound to the account and both addresses. Google identities are never changed.' })
+  @ApiOkResponse({ type: MessageDto })
+  confirmEmailChange(@Body() dto: TokenDto, @ClientCtx() ctx: ClientContext) {
+    return this.emailChange.confirm(dto.token, ctx);
   }
 
   // ───────── passwords ─────────

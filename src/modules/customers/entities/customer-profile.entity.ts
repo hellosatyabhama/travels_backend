@@ -2,6 +2,7 @@
 import { Column, CreateDateColumn, DeleteDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import type { Relation } from 'typeorm';
 import type { CustomerProfileProfileStatus } from '../enums/customers.enum';
+import { StoredFile } from '../../uploads/entities/stored-file.entity';
 import { User } from '../../users/entities/user.entity';
 
 /** Customer domain profile linked 1:1 to a centralised user. No credentials stored here. */
@@ -34,6 +35,13 @@ export class CustomerProfile {
 
   @Column({ name: 'deletion_requested_at', type: 'timestamptz', nullable: true })
   deletionRequestedAt: Date | null;
+
+  @Column({ name: 'profile_photo_file_id', type: 'uuid', nullable: true })
+  profilePhotoFileId: string | null;
+
+  @ManyToOne(() => StoredFile, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'profile_photo_file_id', foreignKeyConstraintName: 'fk_customer_profiles_profile_photo_file_id' })
+  profilePhotoFile: Relation<StoredFile> | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;

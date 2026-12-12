@@ -11,6 +11,7 @@ import { JwtKeyService } from '../../src/modules/auth/tokens/jwt-key.service';
 import { returnedRows } from '../../src/modules/auth/crypto/db-rows';
 import { SafeTypeOrmLogger } from '../../src/database/safe-typeorm-logger';
 import { OutboxDispatcher } from '../../src/infrastructure/outbox/outbox-dispatcher.service';
+import { OutboxConsumerRegistry, OutboxRouter } from '../../src/infrastructure/outbox/outbox-consumers';
 import { QueueNames } from '../../src/jobs/queues/queue-names';
 import { AuthConfig } from '../../src/modules/auth/auth.config';
 import { Mailer } from '../../src/modules/auth/mail/mailer';
@@ -120,8 +121,8 @@ describe('authentication email: token retention and delivery', () => {
     await ctx.processor.process(ok);
     expect(ok.data.payload.tokenCiphertext).toBeUndefined();
     expect(ctx.mailer.sent.at(-1)!.to).toBe(reg.email);
-    // jobs for other event types are ignored
-    await ctx.processor.process({ data: { eventType: 'test.other', payload: {} }, attemptsMade: 0, opts: {}, updateData: jest.fn() } as never);
+    // a job of another module is never completed silently: it fails visibly instead
+    await expect(ctx.processor.process({ data: { eventType: 'test.other', payload: {} }, attemptsMade: 0, opts: {}, updateData: jest.fn() } as never)).rejects.toThrow(/no enabled outbox consumer/);
   });
 
   it('auth email jobs get bounded retention in Redis (removeOnComplete/removeOnFail)', async () => {
@@ -137,16 +138,26 @@ describe('authentication email: token retention and delivery', () => {
     await job!.remove().catch(() => undefined);
   });
 
-  it('the mail worker uses its own Redis connection (no maxRetriesPerRequest warning), starts and shuts down cleanly', async () => {
+  it('the outbox worker (which now runs the mail consumer) uses its own Redis connection, starts and shuts down cleanly', async () => {
     const errors: string[] = [];
     const spy = jest.spyOn(console, 'error').mockImplementation((...a: unknown[]) => { errors.push(a.join(' ')); });
     const cfg = new ConfigService({ ...process.env, AUTH_MAIL_WORKER_ENABLED: 'true' });
-    const p = new AuthMailProcessor(ctx.ds, ctx.box, ctx.app.get(Mailer), ctx.app.get(AuthConfig), cfg);
-    p.onModuleInit();
+    const registry = new OutboxConsumerRegistry();
+    new AuthMailProcessor(ctx.ds, ctx.box, ctx.app.get(Mailer), ctx.app.get(AuthConfig), cfg, registry).onModuleInit();
+    expect(registry.enabledConsumers().map((c) => c.name)).toEqual(['auth-mail']);
+    const router = new OutboxRouter(registry, cfg);
+    router.onApplicationBootstrap();
     await new Promise((r) => setTimeout(r, 300));
-    await p.onModuleDestroy();
+    await router.onModuleDestroy();
     spy.mockRestore();
     expect(errors.filter((e) => /maxRetriesPerRequest/.test(e))).toEqual([]);
+  });
+
+  it('with the mail worker disabled the consumer is still declared (dispatch works) but no worker starts in this process', () => {
+    const registry = new OutboxConsumerRegistry();
+    new AuthMailProcessor(ctx.ds, ctx.box, ctx.app.get(Mailer), ctx.app.get(AuthConfig), new ConfigService({ ...process.env, AUTH_MAIL_WORKER_ENABLED: 'false' }), registry).onModuleInit();
+    expect(registry.routedTypes()).toContain('auth.email.password_reset');
+    expect(registry.enabledConsumers()).toEqual([]);
   });
 
   it('scrubTokens only touches the targeted user and event', async () => {

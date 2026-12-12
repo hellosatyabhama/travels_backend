@@ -105,6 +105,20 @@ export const m01: MigrationSpec = {
       ix: ['user_pending: user_id, expires_at | consumed_at IS NULL'],
     },
     {
+      name: 'email_change_requests', module: 'users', kind: 'transactional', std: 'c',
+      desc: 'Pending email address changes: hashed single-use token bound to the account, its current address and the requested address. The account email changes only when the token is confirmed.',
+      cols: [
+        'user_id uuid fk=users:cascade',
+        'current_email citext',
+        'new_email citext',
+        'token_hash sha256 uq sec',
+        'expires_at timestamptz',
+        'consumed_at timestamptz null',
+      ],
+      ck: ['expires_after_created: expires_at > created_at', 'emails_differ: current_email <> new_email'],
+      ix: ['u:one_pending_per_user: user_id | consumed_at IS NULL'],
+    },
+    {
       name: 'password_reset_tokens', module: 'users', kind: 'transactional', std: 'c',
       desc: 'Hashed single-use password reset tokens.',
       cols: [
@@ -187,7 +201,7 @@ export const m01: MigrationSpec = {
         'last_activity_at timestamptz d=now()',
         'expires_at timestamptz',
         'revoked_at timestamptz null',
-        'revoked_reason text null in=logout|logout_all|password_changed|reuse_detected|admin_revoked|expired|mfa_reset',
+        'revoked_reason text null in=logout|logout_all|password_changed|reuse_detected|admin_revoked|expired|mfa_reset|email_changed',
       ],
       ck: [
         'expires_after_created: expires_at > created_at',
@@ -262,7 +276,7 @@ export const m01: MigrationSpec = {
       cols: [
         'user_id uuid null fk=users',
         'session_id uuid null fk=user_sessions',
-        'event_type text in=login_succeeded|login_failed|logout|token_refreshed|refresh_reuse_detected|password_changed|password_reset_requested|password_reset_completed|email_verified|mfa_enrolled|mfa_verified|mfa_failed|mfa_reset|recovery_code_used|session_revoked|account_locked|account_linked|account_unlinked|contact_claim_released|contact_verified|step_up_succeeded|step_up_failed|registration_completed|google_authenticated|email_verification_requested|password_set|recovery_codes_regenerated|account_provisioned|authorization_denied|role_changed',
+        'event_type text in=login_succeeded|login_failed|logout|token_refreshed|refresh_reuse_detected|password_changed|password_reset_requested|password_reset_completed|email_verified|mfa_enrolled|mfa_verified|mfa_failed|mfa_reset|recovery_code_used|session_revoked|account_locked|account_linked|account_unlinked|contact_claim_released|contact_verified|step_up_succeeded|step_up_failed|registration_completed|google_authenticated|email_verification_requested|password_set|recovery_codes_regenerated|account_provisioned|authorization_denied|role_changed|email_change_requested|email_changed',
         'auth_method text null in=google|email_password|mobile_password|totp|recovery_code',
         'identifier_hash sha256 null',
         'ip_address inet null',

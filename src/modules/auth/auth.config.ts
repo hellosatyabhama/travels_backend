@@ -33,6 +33,10 @@ export const DEFAULT_RATE_LIMITS: Record<string, [number, number]> = {
   'email_verify_request.ip': [10, 3600],
   'email_verify_request.identifier': [3, 3600],
   'email_verify_confirm.ip': [30, 900],
+  'email_change_request.user': [3, 3600],
+  'email_change_request.ip': [10, 3600],
+  'email_change_confirm.ip': [30, 900],
+  'email_change_confirm.token': [10, 900],
   'forgot.ip': [10, 3600],
   'forgot.identifier': [3, 3600],
   'reset.ip': [20, 900],
@@ -57,6 +61,7 @@ export class AuthConfig {
   readonly refreshTtlSeconds: number;
   readonly refreshReuseGraceSeconds: number;
   readonly emailVerificationTtlSeconds: number;
+  readonly emailChangeTtlSeconds: number;
   readonly passwordResetTtlSeconds: number;
   readonly mfaChallengeTtlSeconds: number;
   readonly mfaEnrollmentTtlSeconds: number;
@@ -89,6 +94,7 @@ export class AuthConfig {
     this.refreshTtlSeconds = parseDurationSeconds(get('JWT_REFRESH_EXPIRY', '30d'));
     this.refreshReuseGraceSeconds = get('AUTH_REFRESH_REUSE_GRACE_SECONDS', 10);
     this.emailVerificationTtlSeconds = get('AUTH_EMAIL_VERIFICATION_TTL_MINUTES', 60) * 60;
+    this.emailChangeTtlSeconds = get('AUTH_EMAIL_CHANGE_TTL_MINUTES', 30) * 60;
     this.passwordResetTtlSeconds = get('AUTH_PASSWORD_RESET_TTL_MINUTES', 30) * 60;
     this.mfaChallengeTtlSeconds = get('AUTH_MFA_CHALLENGE_TTL_SECONDS', 300);
     this.mfaEnrollmentTtlSeconds = get('AUTH_MFA_ENROLLMENT_TTL_SECONDS', 900);

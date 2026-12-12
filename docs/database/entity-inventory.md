@@ -1,6 +1,6 @@
 # Entity inventory
 
-_Generated from the live schema by `npm run db:docs`. 165 tables._
+_Generated from the live schema by `npm run db:docs`. 166 tables._
 
 | Table | Domain | Kind | Columns | FKs | Description |
 |---|---|---|---|---|---|
@@ -41,7 +41,7 @@ _Generated from the live schema by `npm run db:docs`. 165 tables._
 | `credit_notes` | billing | transactional | 15 | 3 | Credit notes against an issued invoice. Immutable once issued. |
 | `customer_addresses` | customers | master | 19 | 1 | Saved customer addresses with validated coordinates. |
 | `customer_preferences` | customers | configuration | 7 | 1 | Language and privacy preferences. Notification channel preferences live in notification_preferences. |
-| `customer_profiles` | customers | master | 11 | 1 | Customer domain profile linked 1:1 to a centralised user. No credentials stored here. |
+| `customer_profiles` | customers | master | 12 | 2 | Customer domain profile linked 1:1 to a centralised user. No credentials stored here. |
 | `customer_status_history` | customers | historical | 7 | 2 | Append-only history of customer account status changes. |
 | `device_tokens` | notifications | master | 11 | 1 | Registered push device tokens; revoked rather than deleted. |
 | `dispatch_attempts` | trips | historical | 8 | 4 | Append-only log of offers/attempts made while dispatching. |
@@ -56,6 +56,7 @@ _Generated from the live schema by `npm run db:docs`. 165 tables._
 | `driver_profiles` | fleet | master | 22 | 4 | Driver domain profile. Approval/eligibility is independent of authentication status. |
 | `driver_status_history` | fleet | historical | 8 | 2 | Append-only driver approval/eligibility transitions. |
 | `driver_vehicle_assignments` | fleet | association | 10 | 3 | Standing driver-to-vehicle assignments. No overlapping active assignment per driver or vehicle. |
+| `email_change_requests` | identity | transactional | 8 | 1 | Pending email address changes: hashed single-use token bound to the account, its current address and the requested address. The account email changes only when the token is confirmed. |
 | `email_verification_tokens` | identity | transactional | 7 | 1 | Hashed single-use email verification tokens. |
 | `emergency_contacts` | support | master | 9 | 1 | Emergency contacts of any platform user (customers and drivers share this single table). |
 | `enquiries` | administration | transactional | 18 | 3 | Public travel enquiries captured from website/app/phone. |

@@ -96,6 +96,7 @@ erDiagram
 
 - `account_deletion_requests` references `users`
 - `consent_records` references `users`
+- `customer_profiles` references `stored_files`
 - `customer_profiles` references `users`
 - `customer_status_history` references `users`
 - `legal_documents` references `users`

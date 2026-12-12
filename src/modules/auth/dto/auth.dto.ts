@@ -38,6 +38,10 @@ export class EmailRequestDto {
   @ApiProperty({ example: 'asha@example.com' }) @IsString() @MaxLength(254) email: string;
 }
 
+export class ChangeEmailDto {
+  @ApiProperty({ example: 'asha.new@example.test', description: 'The new sign-in email. The account keeps its current address until this one is confirmed.' }) @IsString() @MaxLength(254) newEmail: string;
+}
+
 export class TokenDto {
   @ApiProperty() @IsString() @Length(20, 200) token: string;
 }

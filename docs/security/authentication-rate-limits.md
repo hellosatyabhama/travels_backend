@@ -16,6 +16,8 @@ No permanent lockouts: counters expire, limits are per identifier **and IP** (`l
 | `email_verify_confirm.ip` | 30/900 | Token guessing |
 | `forgot.ip/.identifier` | 10/3600, 3/3600 | Mail bombing |
 | `reset.ip/.token` | 20/900, 10/900 | |
+| `email_change_request.user/.ip` | 3/3600, 10/3600 | Mail bombing of third-party addresses; per-account cap is the main control |
+| `email_change_confirm.ip/.token` | 30/900, 10/900 | Token guessing |
 | `change_password.user`, `step_up.user` | 10/900 | |
 | `mfa_verify.ip/.challenge/.user` | 60/900, 5/300, 20/900 | TOTP space is 10^6 |
 | `recovery.user` | 10/3600 | |

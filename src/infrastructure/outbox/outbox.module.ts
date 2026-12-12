@@ -8,6 +8,7 @@ import { QueueNames } from '../../jobs/queues/queue-names';
 import { OutboxService } from './outbox.service';
 import { OutboxDispatcher } from './outbox-dispatcher.service';
 import { OutboxScheduler } from './outbox.scheduler';
+import { OutboxConsumerRegistry, OutboxRouter } from './outbox-consumers';
 
 @Global()
 @Module({
@@ -43,10 +44,13 @@ import { OutboxScheduler } from './outbox.scheduler';
     OutboxService,
     OutboxDispatcher,
     OutboxScheduler,
+    OutboxConsumerRegistry,
+    OutboxRouter,
   ],
   exports: [
     OutboxService,
     OutboxDispatcher,
+    OutboxConsumerRegistry,
   ],
 })
 export class OutboxModule {}

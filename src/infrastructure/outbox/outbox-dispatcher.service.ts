@@ -4,6 +4,7 @@ import { Queue } from 'bullmq';
 import { DataSource } from 'typeorm';
 import { QueueNames } from '../../jobs/queues/queue-names';
 import { OutboxEvent } from './entities/outbox-event.entity';
+import { OutboxConsumerRegistry } from './outbox-consumers';
 
 @Injectable()
 export class OutboxDispatcher {
@@ -11,9 +12,20 @@ export class OutboxDispatcher {
     private readonly dataSource: DataSource,
     @InjectQueue(QueueNames.OUTBOX)
     private readonly queue: Queue,
+    private readonly registry: OutboxConsumerRegistry,
   ) {}
 
+  /**
+   * Publishes the oldest due event to the queue.
+   *  - Scheduled use (no id): only event types that a registered consumer declares are considered. Events without a consumer
+   *    stay `pending` and untouched in PostgreSQL (durable, replayable once a consumer exists), so they are neither lost nor
+   *    retried in a loop, and never fill Redis.
+   *  - Explicit `eventId` (operator replay, tests): that one event is dispatched regardless of routing. An unroutable job fails
+   *    visibly in the queue (see OutboxRouter) rather than being completed silently.
+   */
   async dispatchOne(eventId?: string): Promise<boolean> {
+    const routed = this.registry.routedTypes();
+    if (!eventId && !routed.length) return false;
     return this.dataSource.transaction(async (manager) => {
       const repository = manager.getRepository(OutboxEvent);
 
@@ -31,6 +43,8 @@ export class OutboxDispatcher {
 
       if (eventId) {
         query.andWhere('event.id = :id', { id: eventId });
+      } else {
+        query.andWhere('event.event_type IN (:...routed)', { routed });
       }
 
       const event = await query.getOne();
@@ -51,9 +65,10 @@ export class OutboxDispatcher {
           },
           {
             jobId: event.id,
-            // Authentication email jobs carry (encrypted) token material: keep them only briefly.
-            removeOnComplete: event.eventType.startsWith('auth.email.') ? { age: 3600 } : false,
-            removeOnFail: event.eventType.startsWith('auth.email.') ? { age: 86400 } : false,
+            // PostgreSQL (outbox_events) is the durable record, so the Redis copy is only kept for troubleshooting and is ALWAYS
+            // bounded. Authentication email jobs carry (encrypted) token material: keep them only briefly.
+            removeOnComplete: event.eventType.startsWith('auth.email.') ? { age: 3600 } : { age: 86400, count: 1000 },
+            removeOnFail: event.eventType.startsWith('auth.email.') ? { age: 86400 } : { age: 604800, count: 5000 },
           },
         );
       } catch {

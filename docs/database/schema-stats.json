@@ -1,17 +1,17 @@
 {
-  "tables": 165,
-  "columns": 1901,
-  "primaryKeys": 166,
-  "foreignKeys": 378,
+  "tables": 166,
+  "columns": 1910,
+  "primaryKeys": 167,
+  "foreignKeys": 380,
   "uniqueConstraints": 0,
-  "uniqueIndexes": 133,
-  "checks": 595,
+  "uniqueIndexes": 136,
+  "checks": 600,
   "exclusions": 14,
-  "indexes": 692,
+  "indexes": 697,
   "spatialIndexes": 8,
   "triggers": 187,
   "functions": 25,
-  "migrations": 20,
+  "migrations": 24,
   "domains": 14,
   "migrationsApplied": [
     "CreateOutboxEvents1795960800000",
@@ -33,6 +33,10 @@
     "CrossDomainConstraints1796001600000",
     "HardenSchema1796001700000",
     "AuthReadiness1796001800000",
-    "PartitionTimezone1796001900000"
+    "PartitionTimezone1796001900000",
+    "AuthPhase91796002000000",
+    "CustomerPhase101796002100000",
+    "EmailChange1796002200000",
+    "OutboxRoutingIndex1796002300000"
   ]
 }
