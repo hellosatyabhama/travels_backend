@@ -1,4 +1,5 @@
-﻿import { SkipRateLimit } from '../../common/decorators/skip-rate-limit.decorator';
+﻿import { Public } from '../auth/authorization/decorators';
+import { SkipRateLimit } from '../../common/decorators/skip-rate-limit.decorator';
 import { RawResponse } from '../../common/decorators/raw-response.decorator';
 import {
   Controller,
@@ -9,6 +10,7 @@ import { ApiTags } from '@nestjs/swagger';
 import { HealthService } from './health.service';
 
 @ApiTags('Health')
+@Public()
 @RawResponse()
 @SkipRateLimit()
 @Controller('health')

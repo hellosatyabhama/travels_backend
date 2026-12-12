@@ -262,7 +262,7 @@ export const m01: MigrationSpec = {
       cols: [
         'user_id uuid null fk=users',
         'session_id uuid null fk=user_sessions',
-        'event_type text in=login_succeeded|login_failed|logout|token_refreshed|refresh_reuse_detected|password_changed|password_reset_requested|password_reset_completed|email_verified|mfa_enrolled|mfa_verified|mfa_failed|mfa_reset|recovery_code_used|session_revoked|account_locked|account_linked|account_unlinked|contact_claim_released|contact_verified|step_up_succeeded|step_up_failed',
+        'event_type text in=login_succeeded|login_failed|logout|token_refreshed|refresh_reuse_detected|password_changed|password_reset_requested|password_reset_completed|email_verified|mfa_enrolled|mfa_verified|mfa_failed|mfa_reset|recovery_code_used|session_revoked|account_locked|account_linked|account_unlinked|contact_claim_released|contact_verified|step_up_succeeded|step_up_failed|registration_completed|google_authenticated|email_verification_requested|password_set|recovery_codes_regenerated|account_provisioned|authorization_denied|role_changed',
         'auth_method text null in=google|email_password|mobile_password|totp|recovery_code',
         'identifier_hash sha256 null',
         'ip_address inet null',

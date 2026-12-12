@@ -51,8 +51,9 @@ export class OutboxDispatcher {
           },
           {
             jobId: event.id,
-            removeOnComplete: false,
-            removeOnFail: false,
+            // Authentication email jobs carry (encrypted) token material: keep them only briefly.
+            removeOnComplete: event.eventType.startsWith('auth.email.') ? { age: 3600 } : false,
+            removeOnFail: event.eventType.startsWith('auth.email.') ? { age: 86400 } : false,
           },
         );
       } catch {

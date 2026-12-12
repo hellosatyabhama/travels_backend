@@ -26,14 +26,14 @@ export class DriverProfile {
   @JoinColumn({ name: 'fleet_partner_id', foreignKeyConstraintName: 'fk_driver_profiles_fleet_partner_id' })
   fleetPartner: Relation<FleetPartner> | null;
 
-  @Column({ name: 'licence_number_encrypted', type: 'text', select: false })
-  licenceNumberEncrypted: string;
+  @Column({ name: 'licence_number_encrypted', type: 'text', nullable: true, select: false })
+  licenceNumberEncrypted: string | null;
 
-  @Column({ name: 'licence_number_hash', type: 'char', length: 64, select: false })
-  licenceNumberHash: string;
+  @Column({ name: 'licence_number_hash', type: 'char', length: 64, nullable: true, select: false })
+  licenceNumberHash: string | null;
 
-  @Column({ name: 'licence_number_last4', type: 'varchar', length: 4 })
-  licenceNumberLast4: string;
+  @Column({ name: 'licence_number_last4', type: 'varchar', length: 4, nullable: true })
+  licenceNumberLast4: string | null;
 
   @Column({ name: 'licence_class', type: 'varchar', length: 30, nullable: true })
   licenceClass: string | null;
@@ -41,8 +41,8 @@ export class DriverProfile {
   @Column({ name: 'licence_issued_on', type: 'date', nullable: true })
   licenceIssuedOn: string | null;
 
-  @Column({ name: 'licence_valid_until', type: 'date' })
-  licenceValidUntil: string;
+  @Column({ name: 'licence_valid_until', type: 'date', nullable: true })
+  licenceValidUntil: string | null;
 
   @Column({ name: 'approval_status', type: 'text' })
   approvalStatus: DriverProfileApprovalStatus;

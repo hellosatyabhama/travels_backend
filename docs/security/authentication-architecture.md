@@ -1,6 +1,6 @@
-# Authentication architecture (data model; APIs arrive in Phase 9)
+# Authentication architecture (data model and Phase 9 implementation)
 
-Phase 8 supplies the storage and database guarantees. No sign-in endpoint exists yet.
+Phase 8 supplies the storage and database guarantees; Phase 9 implements the APIs on top of them. See [authentication-flows.md](authentication-flows.md), [authentication-api.md](authentication-api.md) and [phase-9-final-review.md](phase-9-final-review.md).
 
 ## Principles
 

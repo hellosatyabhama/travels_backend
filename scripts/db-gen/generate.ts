@@ -589,6 +589,15 @@ function patchModule(module: string, classes: string[]) {
   const file = join(SRC, 'modules', module, `${module}.module.ts`);
   if (!existsSync(file)) throw new Error(`module file missing ${file}`);
   let src = readFileSync(file, 'utf8').split(String.fromCharCode(13)).join('');
+  // Hand-maintained modules (Phase 9 AuthModule wires many providers) opt out of rewriting. The generator still
+  // verifies that every generated entity is registered, so adding a table cannot silently skip the module.
+  if (src.includes('// @db-gen:manual')) {
+    const registered = /TypeOrmModule\.forFeature\(\[([^\]]*)\]\)/.exec(src)?.[1] ?? '';
+    const missing = classes.filter((c) => !new RegExp(`\\b${c}\\b`).test(registered));
+    if (missing.length) throw new Error(`${file}: manual module is missing generated entities: ${missing.join(', ')}`);
+    emit(file, src);
+    return;
+  }
   src = src.replace(/\n?\/\/ @db-gen:begin[\s\S]*?\/\/ @db-gen:end\n?/g, '\n');
   src = src.replace(/^import \{ TypeOrmModule \} from '@nestjs\/typeorm';\n/m, '');
   src = src.replace(/^import \{[^}]*\} from '\.\/entities';\n/m, '');

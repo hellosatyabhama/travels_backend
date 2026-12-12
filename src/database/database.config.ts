@@ -1,3 +1,4 @@
+import { SafeTypeOrmLogger } from './safe-typeorm-logger';
 import { ConfigService } from '@nestjs/config';
 import { DataSourceOptions } from 'typeorm';
 import { join } from 'node:path';
@@ -29,6 +30,7 @@ export function databaseOptions(
     migrationsRun: false,
     dropSchema: false,
     logging: ['error', 'warn'],
+    logger: new SafeTypeOrmLogger(),
 
     poolSize: 10,
     connectTimeoutMS: 10000,

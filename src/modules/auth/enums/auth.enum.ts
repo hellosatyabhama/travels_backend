@@ -29,6 +29,14 @@ export const AuthenticationEventEventType = {
   CONTACT_VERIFIED: 'contact_verified',
   STEP_UP_SUCCEEDED: 'step_up_succeeded',
   STEP_UP_FAILED: 'step_up_failed',
+  REGISTRATION_COMPLETED: 'registration_completed',
+  GOOGLE_AUTHENTICATED: 'google_authenticated',
+  EMAIL_VERIFICATION_REQUESTED: 'email_verification_requested',
+  PASSWORD_SET: 'password_set',
+  RECOVERY_CODES_REGENERATED: 'recovery_codes_regenerated',
+  ACCOUNT_PROVISIONED: 'account_provisioned',
+  AUTHORIZATION_DENIED: 'authorization_denied',
+  ROLE_CHANGED: 'role_changed',
 } as const;
 export type AuthenticationEventEventType = (typeof AuthenticationEventEventType)[keyof typeof AuthenticationEventEventType];
 

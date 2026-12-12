@@ -51,6 +51,7 @@ export async function configureApp(app: NestFastifyApplication) {
       'Authorization',
       'Idempotency-Key',
       'X-Request-ID',
+      'X-CSRF-Protection',
     ],
   });
 

@@ -51,6 +51,38 @@ export const envValidationSchema = Joi.object({
   SMTP_USERNAME: Joi.string().allow('').default(''),
   SMTP_PASSWORD: Joi.string().allow('').default(''),
   SMTP_FROM: Joi.string().allow('').default(''),
+  // ── Phase 9 authentication ──
+  JWT_ISSUER: Joi.string().default('sb-travels'),
+  JWT_AUDIENCE: Joi.string().default('sb-travels-api'),
+  JWT_KEY_ID: Joi.string().allow('').default(''),
+  JWT_PRIVATE_KEY: Joi.string().allow('').default(''),
+  JWT_PUBLIC_KEY: Joi.string().allow('').default(''),
+  JWT_PREVIOUS_PUBLIC_KEYS: Joi.string().allow('').default(''),
+  AUTH_REFRESH_REUSE_GRACE_SECONDS: Joi.number().integer().min(0).max(60).default(10),
+  AUTH_EMAIL_VERIFICATION_TTL_MINUTES: Joi.number().integer().min(5).max(1440).default(60),
+  AUTH_PASSWORD_RESET_TTL_MINUTES: Joi.number().integer().min(5).max(240).default(30),
+  AUTH_MFA_CHALLENGE_TTL_SECONDS: Joi.number().integer().min(60).max(900).default(300),
+  AUTH_MFA_ENROLLMENT_TTL_SECONDS: Joi.number().integer().min(300).max(3600).default(900),
+  AUTH_STEP_UP_WINDOW_SECONDS: Joi.number().integer().min(60).max(1800).default(300),
+  AUTH_SESSION_ACTIVITY_INTERVAL_SECONDS: Joi.number().integer().min(30).max(3600).default(300),
+  AUTH_PASSWORD_MIN_LENGTH: Joi.number().integer().min(15).max(64).default(15),
+  AUTH_PASSWORD_MAX_LENGTH: Joi.number().integer().min(64).max(1024).default(128),
+  AUTH_DEFAULT_CALLING_CODE: Joi.string().pattern(/^\+[1-9][0-9]{0,3}$/).default('+91'),
+  AUTH_REQUIRED_CONSENT_DOC_TYPES: Joi.string().allow('').default(''),
+  AUTH_EMAIL_LINK_BASE_URL: Joi.string().allow('').default(''),
+  AUTH_RATE_LIMITS: Joi.string().allow('').default(''),
+  ARGON2_MEMORY_KIB: Joi.number().integer().min(4096).max(1048576).default(65536),
+  ARGON2_TIME_COST: Joi.number().integer().min(2).max(10).default(3),
+  ARGON2_PARALLELISM: Joi.number().integer().min(1).max(8).default(1),
+  ARGON2_MAX_CONCURRENCY: Joi.number().integer().min(1).max(64).default(4),
+  ARGON2_MAX_QUEUE: Joi.number().integer().min(1).max(1000).default(64),
+  MFA_ENCRYPTION_PREVIOUS_KEYS: Joi.string().allow('').default(''),
+  MFA_TOTP_ISSUER: Joi.string().default('SB Travels'),
+  MFA_TOTP_TOLERANCE_SECONDS: Joi.number().integer().min(0).max(60).default(30),
+  SMTP_SECURE: Joi.boolean().default(false),
+  SMTP_REQUIRE_TLS: Joi.boolean().default(true),
+  AUTH_MAIL_WORKER_ENABLED: Joi.boolean().default(true),
+  TRUST_PROXY: Joi.string().allow('').default(''),
   DEFAULT_CURRENCY: Joi.string().length(3).uppercase().default('INR'),
   BUSINESS_TIMEZONE: Joi.string().default('Asia/Kolkata'),
 })
@@ -60,6 +92,23 @@ export const envValidationSchema = Joi.object({
     }
     if (v.NODE_ENV === 'production' && v.AUTH_TOTP_ENABLED && String(v.MFA_ENCRYPTION_KEY).length < 32) {
       return helpers.message({ custom: 'MFA_ENCRYPTION_KEY (>= 32 chars) is required in production when TOTP is enabled' });
+    }
+    if (v.AUTH_SMS_OTP_ENABLED) {
+      return helpers.message({ custom: 'AUTH_SMS_OTP_ENABLED must remain false: SMS OTP is disabled by decision' });
+    }
+    if (Boolean(v.JWT_PRIVATE_KEY) !== Boolean(v.JWT_PUBLIC_KEY)) {
+      return helpers.message({ custom: 'JWT_PRIVATE_KEY and JWT_PUBLIC_KEY must be set together' });
+    }
+    if (v.NODE_ENV === 'production') {
+      if (!v.JWT_PRIVATE_KEY || !v.JWT_KEY_ID) {
+        return helpers.message({ custom: 'JWT_PRIVATE_KEY, JWT_PUBLIC_KEY and JWT_KEY_ID are required in production' });
+      }
+      if (v.AUTH_EMAIL_LINK_BASE_URL && !/^https:\/\/[^/\s]+/i.test(v.AUTH_EMAIL_LINK_BASE_URL)) {
+        return helpers.message({ custom: 'AUTH_EMAIL_LINK_BASE_URL must be an https URL in production' });
+      }
+      if (v.AUTH_EMAIL_VERIFICATION_ENABLED && !(v.SMTP_HOST && v.SMTP_FROM && v.AUTH_EMAIL_LINK_BASE_URL)) {
+        return helpers.message({ custom: 'SMTP_HOST, SMTP_FROM and AUTH_EMAIL_LINK_BASE_URL are required in production when email verification is enabled' });
+      }
     }
     return v;
   }, 'authentication configuration')

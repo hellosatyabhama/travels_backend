@@ -7,6 +7,7 @@ import {
 } from '@nestjs/platform-fastify';
 import { AppModule } from './app.module';
 import { configureApp } from './bootstrap/configure-app';
+import { parseTrustProxy } from './bootstrap/trust-proxy';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestFastifyApplication>(
@@ -14,7 +15,7 @@ async function bootstrap() {
     new FastifyAdapter({
       logger: false,
       bodyLimit: 1048576,
-      trustProxy: false,
+      trustProxy: parseTrustProxy(process.env.TRUST_PROXY) as never,
     }),
   );
 

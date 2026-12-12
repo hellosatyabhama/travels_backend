@@ -45,6 +45,11 @@ export class GlobalExceptionFilter
 
       const response = exception.getResponse();
 
+      const retryAfter = (response as { retryAfterSeconds?: unknown } | undefined)?.retryAfterSeconds;
+      if (typeof retryAfter === 'number') {
+        reply.header('Retry-After', Math.max(1, Math.ceil(retryAfter)));
+      }
+
       code = this.resolveCode(status);
 
       if (status < 500) {
@@ -59,6 +64,7 @@ export class GlobalExceptionFilter
             details = body.message;
           } else if (typeof body.message === 'string') {
             message = body.message;
+            if (typeof body.code === 'string' && /^[A-Z_]{3,40}$/.test(body.code)) code = body.code;
           } else {
             message = exception.message;
           }
