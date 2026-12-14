@@ -172,7 +172,7 @@ erDiagram
 | `service_types` | master | Travel service types (local, airport transfer, outstation, ...). Seeded reference data. |
 | `states` | master | States / union territories. |
 | `travel_packages` | master | Configurable travel packages (e.g. hourly rental, multi-day). No price: pricing lives in tariffs. |
-| `vehicle_categories` | master | Configurable vehicle categories (4-16 passengers). Carries no pricing. |
+| `vehicle_categories` | master | Configurable vehicle categories (1-16 passengers, driver or rider excluded). Carries no pricing. |
 | `vehicle_category_features` | association | Amenities / features offered by a vehicle category. |
 
 ## Cross-domain references
@@ -181,4 +181,6 @@ erDiagram
 
 ## Database-enforced invariants
 
-_Standard keys, checks and indexes only._
+- `service_areas`: trigger `trg_service_areas_no_overlap`
+- `service_types`: trigger `trg_service_types_code_immutable`
+- `travel_packages`: trigger `trg_travel_packages_code_immutable`

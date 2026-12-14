@@ -13,7 +13,8 @@ import { BullModule } from '@nestjs/bullmq';
           port: config.get<number>('REDIS_PORT', 6380),
           maxRetriesPerRequest: null,
         },
-        prefix: 'sb-travels',
+        // A dedicated prefix keeps automated tests off the queues of any other process sharing this Redis. Production keeps the default.
+        prefix: config.get<string>('QUEUE_PREFIX', 'sb-travels'),
         defaultJobOptions: {
           attempts: 3,
           backoff: {

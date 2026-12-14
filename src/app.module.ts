@@ -1,4 +1,5 @@
-﻿import { DatabaseModule } from './database/database.module';
+﻿import { SensitiveDataModule } from './infrastructure/sensitive/sensitive-data.module';
+import { DatabaseModule } from './database/database.module';
 import { ConfigModule } from '@nestjs/config';
 import { envValidationSchema } from './config/env.validation';
 import { Module } from '@nestjs/common';
@@ -31,6 +32,9 @@ import { PaymentsModule } from './modules/payments/payments.module';
 import { RefundsModule } from './modules/refunds/refunds.module';
 import { ReconciliationModule } from './modules/reconciliation/reconciliation.module';
 import { FleetModule } from './modules/fleet/fleet.module';
+import { BookingEngineModule } from './modules/booking-engine/booking-engine.module';
+import { PaymentEngineModule } from './modules/payment-engine/payment-engine.module';
+import { CommercialModule } from './modules/commercial/commercial.module';
 import { VehiclesModule } from './modules/vehicles/vehicles.module';
 import { DriversModule } from './modules/drivers/drivers.module';
 import { DocumentsModule } from './modules/documents/documents.module';
@@ -68,6 +72,7 @@ import { IdempotencyModule } from './infrastructure/idempotency/idempotency.modu
 
 @Module({
   imports: [
+    SensitiveDataModule,
     ConfigModule.forRoot({
       isGlobal: true,
       cache: true,
@@ -104,6 +109,9 @@ import { IdempotencyModule } from './infrastructure/idempotency/idempotency.modu
     RefundsModule,
     ReconciliationModule,
     FleetModule,
+    CommercialModule,
+    BookingEngineModule,
+    PaymentEngineModule,
     VehiclesModule,
     DriversModule,
     DocumentsModule,

@@ -29,21 +29,23 @@ Maps each SRS requirement (`Travel_Booking_Platform_Requirements`) to the schema
 | PAY-06 cancellation charges and refund states | `cancellation_charges`, `refunds`, `refund_transactions`, `refund_status_history`, `fn_check_refund_limit` | Tested incl. concurrency |
 | PAY-07 invoices and credit notes | `invoices`, `invoice_items`, `invoice_tax_components`, `invoice_sequences`, `fn_next_invoice_number`, `credit_notes`, `credit_note_items`, `billing_profiles` | Tested incl. concurrency; **GST treatment is a business decision** |
 | PAY-08 promotions | `promotions`, `promotion_rules`, `promotion_redemptions` | Schema |
-| DRV-01 registration, verification, approval | `driver_profiles`, `driver_documents`, `document_verifications`, `driver_status_history`, `payout_accounts` | Schema |
+| DRV-01 registration, verification, approval | `driver_profiles`, `driver_documents`, `document_verifications`, `driver_status_history`, `payout_accounts`; **Phase 11.12-11.15 API** `/driver/*` onboarding and `/admin/drivers/*` review; `fn_driver_eligibility_blockers`; payout accounts remain Phase 14 | **API built (11.13-11.15)** |
 | DRV-02 assigned trips, contact methods | `booking_assignments`, `trips`, `booking_contacts` | Schema |
-| DRV-03 availability, response window | `driver_availability` (no-overlap), `booking_assignments.respond_by` | Schema |
+| DRV-03 availability, response window | `driver_availability` (no-overlap), `booking_assignments.respond_by`; **Phase 11.19** `GET/PUT /driver/availability` (online/offline + weekly windows, gated by live eligibility); response window is Phase 15 | **Availability built (11.19)**; response window pending |
 | DRV-04 trip actions, receipts, cash | `trip_events`, `trip_status_history`, `trip_expenses`, `financial_ledger_entries (cash_collected)` | Schema |
 | DRV-05 location sharing, stale detection | `tracking_sessions`, `driver_locations` (monthly partitions), `driver_location_latest` | Schema |
 | DRV-06 offline sync without duplicates | client-supplied dedupe keys: `financial_ledger_entries.dedupe_key`, `idempotency_records`, trip events | Schema; sync logic Phase 9+ |
 | DRV-07 earnings, payouts | `driver_earnings`, `fleet_partner_earnings`, `payouts`, `payout_items`, `payout_transactions`, `financial_ledger_entries` | Schema; **payout schedule is a business decision** |
-| VEH-01 categories 4–16 seats | `vehicle_categories` seeded as draft placeholders | Seed |
-| VEH-02 vehicle attributes | `vehicles`, `vehicle_category_features`, `vehicle_status_history` | Schema |
-| VEH-03 documents, expiry, restrict assignment | `document_types` (seeded), `vehicle_documents`, `driver_documents`, `fn_check_assignment_eligibility` | Tested |
+| VEH-01 categories (1-16 passengers; nine launch categories incl. Bike and Scooty, SRS amendment) | `vehicle_categories` (min/max passengers, driver or rider excluded; classes incl. `motorcycle`, `scooter`) seeded: 9 launch drafts + 7 `SEATER_*` placeholders; managed through `/v1/admin/vehicle-categories` (Phase 11.3); two-wheeler regulatory eligibility open (D-29 to D-31) | Tested (API, seed, constraints); activation pending business/compliance |
+| VEH-03 vehicle photos and documents | `vehicle_photos`, `vehicle_document_policies`, `vehicle_documents`; `/admin/vehicles/{id}/photos`, `/documents`, `/compliance`, `/admin/vehicle-document-policies` (Phase 11.9/11.10); see `docs/fleet/vehicle-compliance.md` |
+| VEH-02 vehicle attributes | `vehicles`, `vehicle_category_features`, `vehicle_status_history`; admin registry and lifecycle `/admin/vehicles` (Phase 11.7/11.8), seats validated against the category range (1-16, driver or rider excluded) | Tested (targeted); comprehensive in Phase 20 |
+| VEH-03 documents, expiry, restrict assignment | `document_types` (seeded), `vehicle_documents`, `driver_documents`, `vehicle_document_policies`, `fn_vehicle_*`, `fn_check_assignment_eligibility` (partner and category aware, Phase 11.11) | Tested |
+| SEC identifier protection (PAN, document and licence numbers) | `pan_encrypted`, `document_number_encrypted`, `licence_number_encrypted` + keyed `licence_number_hash`; `src/infrastructure/sensitive/`; `docs/fleet/sensitive-data-encryption.md` | Tested (Phase 11.12) |
 | VEH-04 availability calendar, no overlaps | `availability_blocks` with exclusion constraint, `vehicle_maintenance_records` | Tested incl. concurrency |
 | VEH-05 suitable categories, guarantee type | `bookings.guarantee_type`, `vehicle_categories.passenger_capacity`, capacity trigger | Schema |
 | ADM-01/02 website and public pages | `cms_pages`, `cms_page_versions`, `enquiries`, `enquiry_status_history`, `legal_documents` | Schema; **no legal text seeded** |
 | ADM-03 dashboards, ADM-07 reports | read models over existing tables (no dedicated tables by design) | Deferred |
-| ADM-04 manage entities | `service_areas`, `fleet_partners`, `promotions`, maintenance records | Schema |
+| ADM-04 manage entities | `service_areas`, `fleet_partners`, `promotions`, maintenance records | Schema; **fleet partners: Phase 11.1 API** `/admin/partners` (`docs/fleet/admin-partner-management.md`) |
 | ADM-05 bookings on behalf, reassign, refund approvals | `bookings.created_by_user_id`, `bookings.booking_source`, `refunds.approved_by`, RBAC permissions | Schema + seed |
 | ADM-06 support workflow | `support_tickets`, `support_ticket_messages`, `support_ticket_assignments`, `support_ticket_attachments`, `support_ticket_status_history`, `support_categories` (seeded) | Schema + seed |
 | ADM-08 audit of sensitive changes | `audit_logs` (append-only), `administrative_notes`, `mfa_reset_events`; masking is an application concern | Schema |
@@ -60,3 +62,27 @@ Maps each SRS requirement (`Travel_Booking_Platform_Requirements`) to the schema
 | NFR-06 accessibility | not a database concern | N/A |
 | NFR-07 timestamps and timezone | all instants `timestamptz`; `business.timezone` setting; `bookings.business_timezone` | Schema + seed |
 | NFR-08 observability | existing NestJS Observe wiring; stale-location and reconciliation data modelled | Partial |
+| Phase 11.18 standing driver-vehicle assignment, same-owner rule, licence-class compatibility (D-30) | `driver_vehicle_assignments`, `licence_vehicle_class_rules`, `fn_assignment_pair_blockers`; `/admin/drivers/{id}/vehicle-assignments`, `/admin/licence-class-rules` | **Built; rules unseeded (business input)** |
+| Phase 11.20-11.21 availability blocks, calendars, maintenance (ADM-04) | `availability_blocks`, `vehicle_maintenance_records`; `/admin/availability-blocks`, `/admin/{vehicles,drivers}/{id}/calendar`, `/admin/maintenance/*` | **Built** |
+| Phase 11.16-11.17 document review queue and expiry watch (VEH-03, DRV-01) | `GET /admin/documents`, `DocumentExpiryService` (disabled by default) | **Built** |
+| Phase 12 CUS-02/CUS-03 trip types, locations, passengers, luggage | `GET /v1/catalogue/service-types`, `/catalogue/places`, `/catalogue/packages`; `/admin/service-types`, `/admin/service-areas`, `/admin/places`, `/admin/routes`, `/admin/packages` (`docs/commercial/commercial-architecture.md`) | **Built**; no city/route/package seeded |
+| Phase 12 CUS-05 eligible categories (D-41, quote time) | `GET /v1/catalogue/vehicle-categories`, `POST /v1/search`; `trg_quotes_offerable` | **Built**; booking-time enforcement is Phase 13 |
+| Phase 12 CUS-06 itemised quote, policy, expiry | `POST/GET /v1/quotes`, `POST /v1/quotes/estimate`; `quotes`, `quote_fare_components`, `quote_stops`, `quote_items` | **Built**; needs a published cancellation policy (no admin API yet) and `QUOTE_VALIDITY_MINUTES` |
+| Phase 12 PAY-01/PAY-02 tariffs, components, tax | `/admin/tariff-plans`, `/admin/tariff-versions`, `/admin/tax-rates`; `src/modules/commercial/pricing/pricing-engine.ts` | **Built**; no rates seeded; `tariff_rules`/`surcharge_rules` not evaluated; tax is configuration only |
+| Phase 12 PAY-03 preserve the accepted quote | immutable `quotes` + `price_hash` + frozen tariff/policy versions | **Built and tested** |
+| Phase 12 PAY-08 promotions | `/admin/promotions`; quote-time validation only (no redemption consumed) | **Built**; redemption is Phase 13 |
+| Phase 13 BKG-01 explicit booking states and controlled transitions | `bookings.booking_status`; terminal states final (`fn_check_booking_terminal`); `src/modules/booking-engine/bookings/*`; `docs/bookings/booking-architecture.md` | **Built and tested**; `completed`/`no_show` set by Phase 15/16 |
+| Phase 13 BKG-02 unique reference, history with actor | `booking_number` DB default; `booking_status_history` written by every transition | **Built and tested** |
+| Phase 13 BKG-03 inventory hold, atomic confirmation, no double booking | `InventoryService`, `fn_allocate_inventory_hold`, `HoldExpiryService`; internal `BookingConfirmationService`; parallel tests | **Built and tested**; **hold duration and pool sizes awaiting business**; payment trigger is Phase 14 |
+| Phase 13 CUS-06 Book Now from a quotation, price copied | `POST /v1/bookings`; quote consumed; `trg_bookings_match_quote` | **Built and tested**; `features.book_now_enabled` flag left as configured |
+| Phase 13 CUS-07 booking reference and status | `GET /v1/bookings`, `/bookings/:id`; assigned driver/vehicle are Phase 15 | **Built** (reference and status); assignment display Phase 15 |
+| Phase 13 CUS-08 cancellation and rescheduling with policy | `/v1/bookings/:id/cancel`, `/reschedule`, previews; `/v1/admin/policies`; `docs/bookings/cancellation-rescheduling.md` | **Built and tested**; **policy values awaiting business**; refunds Phase 14 |
+| Phase 13 CUS-10 deactivation vs open obligations | pending booking changes now block deactivation | **Built and tested** |
+| Phase 13 PAY-08 promotion reservation and limits | `fn_check_promotion_redemption`; reservation at booking, release on expiry/cancel, finalisation on confirmation | **Built and tested** (DB parallel); API exhaustion test deferred |
+| Phase 13 PAY-05 advance payment amount | `PAYMENT_ADVANCE_MODE` applied on the quotation; payment collection is Phase 14 | **Built (policy)**; **value awaiting business** |
+| Phase 14 PAY-04 gateway payments, advance or full | `POST /v1/payments/orders`, `/verify`, webhook `POST /v1/webhooks/razorpay`; `src/modules/payment-engine/*`; `docs/payments/payment-architecture.md` | **Built and tested against the deterministic provider**; **real provider unverified; provider choice awaiting business** |
+| Phase 14 PAY-05 verified callbacks, idempotent, reconciled | HMAC raw-body webhook, `webhook_events` dedupe, `Idempotency-Key`, `uq_payment_orders_one_open_per_obligation`, `/v1/admin/reconciliation/*` | **Built and tested**; live provider run Phase 20 |
+| Phase 14 PAY-06 refund states, limits, approval | `/v1/refunds`, `/v1/admin/refunds/*`; `fn_check_refund_limit`, refund transition guards | **Built and tested incl. concurrency and fault injection**; thresholds awaiting business |
+| Phase 14 late/excess/mismatched payments | `payment_exceptions` (migration 40/41), `/v1/admin/payment-exceptions/*` | **Built and tested** |
+| Phase 14 BKG-03 payment-triggered confirmation | `PaymentSettlementService` -> `BookingConfirmationService.confirmAfterPayment` | **Built and tested** (capture-vs-expiry race) |
+| Phase 14 reschedule fee payment | purpose `change` -> `BookingChangeService.applyChange` | **Built and tested** |

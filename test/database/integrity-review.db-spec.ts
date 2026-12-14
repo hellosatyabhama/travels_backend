@@ -35,8 +35,8 @@ describe('financial and inventory failure scenarios', () => {
           q(m, `INSERT INTO payment_allocations (payment_transaction_id, booking_id, allocation_type, amount_minor) VALUES ($1,$2,'advance',$3)`, [txn, booking, amount]);
         await dbError(m, () => alloc(a.bookingId, 100001), /exceeds transaction amount 100000/);
         await alloc(a.bookingId, 60000);
-        // a second allocation, even to another booking, is rejected by uniqueness: a capture pays exactly one booking
-        await dbError(m, () => alloc(b.bookingId, 40000), /uq_payment_allocations_payment_transaction_id/);
+        // a second allocation, even to another booking, is rejected: a capture pays exactly one booking (since Phase 14 the payment-order booking guard fires first; uniqueness remains the backstop)
+        await dbError(m, () => alloc(b.bookingId, 40000), /differs from the booking of the payment order|uq_payment_allocations_payment_transaction_id/);
       }));
 
     it('[DB] lets exactly one of several concurrent allocations succeed', async () => {

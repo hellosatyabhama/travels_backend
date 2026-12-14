@@ -54,6 +54,30 @@ export class StoredFile {
   @Column({ name: 'metadata', type: 'jsonb' })
   metadata: Record<string, unknown>;
 
+  @Column({ name: 'scan_engine', type: 'varchar', length: 60, nullable: true })
+  scanEngine: string | null;
+
+  @Column({ name: 'scan_engine_version', type: 'varchar', length: 120, nullable: true })
+  scanEngineVersion: string | null;
+
+  @Column({ name: 'scanned_at', type: 'timestamptz', nullable: true })
+  scannedAt: Date | null;
+
+  @Column({ name: 'scanned_sha256', type: 'char', length: 64, nullable: true })
+  scannedSha256: string | null;
+
+  @Column({ name: 'scan_attempts', type: 'integer' })
+  scanAttempts: number;
+
+  @Column({ name: 'scan_next_attempt_at', type: 'timestamptz', nullable: true })
+  scanNextAttemptAt: Date | null;
+
+  @Column({ name: 'scan_lease_until', type: 'timestamptz', nullable: true })
+  scanLeaseUntil: Date | null;
+
+  @Column({ name: 'scan_failure_code', type: 'varchar', length: 60, nullable: true })
+  scanFailureCode: string | null;
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
 

@@ -678,7 +678,7 @@ Booking aggregate root. Booking state only: payment, assignment and trip states 
 - `ck_bookings_total_consistent` (check): `CHECK ((total_minor = ((subtotal_minor - discount_minor) + tax_minor)))`
 - `ck_bookings_total_minor_fmt` (check): `CHECK ((total_minor >= 0))`
 
-**Triggers:** `trg_bookings_capacity`, `trg_bookings_fare_totals`, `trg_bookings_match_quote`, `trg_bookings_no_delete`, `trg_bookings_snapshot_immutable`, `trg_bookings_updated_at`
+**Triggers:** `trg_bookings_capacity`, `trg_bookings_commercial`, `trg_bookings_fare_totals`, `trg_bookings_match_quote`, `trg_bookings_no_delete`, `trg_bookings_snapshot_immutable`, `trg_bookings_terminal`, `trg_bookings_updated_at`
 
 ## `cancellation_charges`
 
@@ -1230,15 +1230,19 @@ Driver documents (licence, ID, police verification ...).
 | rejection_reason | text | yes |  |  |
 | created_at | timestamptz | no | now() |  |
 | updated_at | timestamptz | no | now() |  |
+| document_number_encrypted | text | yes |  |  |
+| document_number_last4 | varchar(4) | yes |  |  |
 
 **Constraints**
 
+- `ck_driver_documents_document_number_last4_needs_value` (check): `CHECK (((document_number_last4 IS NULL) OR (document_number_encrypted IS NOT NULL)))`
+- `ck_driver_documents_no_plaintext_document_number` (check): `CHECK ((document_number IS NULL)) NOT VALID`
 - `ck_driver_documents_rejection_has_reason` (check): `CHECK (((status <> 'rejected'::text) OR (rejection_reason IS NOT NULL)))`
 - `ck_driver_documents_review_complete` (check): `CHECK (((status <> ALL (ARRAY['approved'::text, 'rejected'::text])) OR ((reviewed_by IS NOT NULL) AND (reviewed_at IS NOT NULL))))`
 - `ck_driver_documents_status` (check): `CHECK ((status = ANY (ARRAY['uploaded'::text, 'under_review'::text, 'approved'::text, 'rejected'::text, 'expired'::text, 'superseded'::text])))`
 - `ck_driver_documents_validity_order` (check): `CHECK (((expires_on IS NULL) OR (issued_on IS NULL) OR (expires_on >= issued_on)))`
 
-**Triggers:** `trg_driver_documents_updated_at`
+**Triggers:** `trg_driver_documents_file_guard`, `trg_driver_documents_updated_at`
 
 ## `driver_earnings`
 
@@ -1409,7 +1413,7 @@ Standing driver-to-vehicle assignments. No overlapping active assignment per dri
 - `ex_driver_vehicle_assignments_driver_no_overlap` (exclusion): `EXCLUDE USING gist (driver_id WITH =, valid_during WITH &&) WHERE ((status = 'active'::text))`
 - `ex_driver_vehicle_assignments_vehicle_no_overlap` (exclusion): `EXCLUDE USING gist (vehicle_id WITH =, valid_during WITH &&) WHERE ((status = 'active'::text))`
 
-**Triggers:** `trg_driver_vehicle_assignments_updated_at`
+**Triggers:** `trg_driver_vehicle_assignments_default_vehicle`, `trg_driver_vehicle_assignments_guard`, `trg_driver_vehicle_assignments_updated_at`
 
 ## `email_change_requests`
 
@@ -1630,15 +1634,19 @@ Partner KYC / business documents.
 | rejection_reason | text | yes |  |  |
 | created_at | timestamptz | no | now() |  |
 | updated_at | timestamptz | no | now() |  |
+| document_number_encrypted | text | yes |  |  |
+| document_number_last4 | varchar(4) | yes |  |  |
 
 **Constraints**
 
+- `ck_fleet_partner_documents_document_number_last4_needs_value` (check): `CHECK (((document_number_last4 IS NULL) OR (document_number_encrypted IS NOT NULL)))`
+- `ck_fleet_partner_documents_no_plaintext_document_number` (check): `CHECK ((document_number IS NULL)) NOT VALID`
 - `ck_fleet_partner_documents_rejection_has_reason` (check): `CHECK (((status <> 'rejected'::text) OR (rejection_reason IS NOT NULL)))`
 - `ck_fleet_partner_documents_review_complete` (check): `CHECK (((status <> ALL (ARRAY['approved'::text, 'rejected'::text])) OR ((reviewed_by IS NOT NULL) AND (reviewed_at IS NOT NULL))))`
 - `ck_fleet_partner_documents_status` (check): `CHECK ((status = ANY (ARRAY['uploaded'::text, 'under_review'::text, 'approved'::text, 'rejected'::text, 'expired'::text, 'superseded'::text])))`
 - `ck_fleet_partner_documents_validity_order` (check): `CHECK (((expires_on IS NULL) OR (issued_on IS NULL) OR (expires_on >= issued_on)))`
 
-**Triggers:** `trg_fleet_partner_documents_updated_at`
+**Triggers:** `trg_fleet_partner_documents_file_guard`, `trg_fleet_partner_documents_updated_at`
 
 ## `fleet_partner_earnings`
 
@@ -1717,6 +1725,8 @@ Fleet operators (individual or business). Self-service portal is a future phase.
 | created_at | timestamptz | no | now() |  |
 | updated_at | timestamptz | no | now() |  |
 | deleted_at | timestamptz | yes |  |  |
+| pan_encrypted | text | yes |  |  |
+| pan_last4 | varchar(4) | yes |  |  |
 
 **Constraints**
 
@@ -1725,7 +1735,9 @@ Fleet operators (individual or business). Self-service portal is a future phase.
 - `ck_fleet_partners_approved_has_actor` (check): `CHECK (((approval_status <> 'approved'::text) OR ((approved_at IS NOT NULL) AND (approved_by IS NOT NULL))))`
 - `ck_fleet_partners_contact_phone_fmt` (check): `CHECK (((contact_phone)::text ~ '^\+[1-9][0-9]{7,14}$'::text))`
 - `ck_fleet_partners_gstin_format` (check): `CHECK (((gstin IS NULL) OR ((gstin)::text ~ '^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$'::text)))`
+- `ck_fleet_partners_no_plaintext_pan` (check): `CHECK ((pan IS NULL)) NOT VALID`
 - `ck_fleet_partners_operational_status` (check): `CHECK ((operational_status = ANY (ARRAY['inactive'::text, 'active'::text, 'suspended'::text])))`
+- `ck_fleet_partners_pan_encrypted_all_or_none` (check): `CHECK (((pan_encrypted IS NULL) = (pan_last4 IS NULL)))`
 - `ck_fleet_partners_pan_format` (check): `CHECK (((pan IS NULL) OR ((pan)::text ~ '^[A-Z]{5}[0-9]{4}[A-Z]$'::text)))`
 - `ck_fleet_partners_partner_type` (check): `CHECK ((partner_type = ANY (ARRAY['individual'::text, 'business'::text])))`
 
@@ -1990,6 +2002,37 @@ Versioned legal texts (terms, privacy, cancellation policy, consents). Reused by
 - `ex_legal_documents_no_overlapping_published` (exclusion): `EXCLUDE USING gist (doc_type WITH =, language WITH =, tstzrange(effective_from, effective_until, '[)'::text) WITH &&) WHERE ((status = 'published'::text))`
 
 **Triggers:** `trg_legal_documents_locked`, `trg_legal_documents_updated_at`
+
+## `licence_vehicle_class_rules`
+
+Approved driving-licence class to vehicle class compatibility rules (Phase 11.18, D-30). No official mapping is seeded; no rule means incompatible.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| id | uuid | no | gen_random_uuid() | PK |
+| licence_class | varchar(30) | no |  |  |
+| vehicle_class | text | no |  |  |
+| effective_from | date | no | CURRENT_DATE |  |
+| effective_until | date | yes |  |  |
+| status | text | no | 'draft'::text |  |
+| source_reference | varchar(300) | yes |  |  |
+| approved_by | uuid | yes |  | FK to users |
+| approved_at | timestamptz | yes |  |  |
+| validity | daterange | yes |  | generated |
+| scope_key | text | yes |  | generated |
+| created_at | timestamptz | no | now() |  |
+| updated_at | timestamptz | no | now() |  |
+
+**Constraints**
+
+- `ck_licence_vehicle_class_rules_active_requires_approval` (check): `CHECK (((status <> 'active'::text) OR ((approved_by IS NOT NULL) AND (approved_at IS NOT NULL))))`
+- `ck_licence_vehicle_class_rules_effective_order` (check): `CHECK (((effective_until IS NULL) OR (effective_until >= effective_from)))`
+- `ck_licence_vehicle_class_rules_normalised_class` (check): `CHECK ((((licence_class)::text = upper(btrim((licence_class)::text))) AND (length((licence_class)::text) >= 1)))`
+- `ck_licence_vehicle_class_rules_status` (check): `CHECK ((status = ANY (ARRAY['draft'::text, 'active'::text, 'retired'::text])))`
+- `ck_licence_vehicle_class_rules_vehicle_class` (check): `CHECK ((vehicle_class = ANY (ARRAY['hatchback'::text, 'sedan'::text, 'suv'::text, 'mpv'::text, 'van'::text, 'tempo_traveller'::text, 'mini_bus'::text, 'motorcycle'::text, 'scooter'::text, 'other'::text])))`
+- `ex_licence_vehicle_class_rules_one_active_per_pair_period` (exclusion): `EXCLUDE USING gist (scope_key WITH =, validity WITH &&) WHERE ((status = 'active'::text))`
+
+**Triggers:** `trg_licence_vehicle_class_rules_updated_at`
 
 ## `mfa_recovery_codes`
 
@@ -2707,7 +2750,7 @@ Redemption of a promotion by a user for a booking (one per booking).
 - `ck_promotion_redemptions_discount_minor_fmt` (check): `CHECK ((discount_minor >= 0))`
 - `ck_promotion_redemptions_status` (check): `CHECK ((status = ANY (ARRAY['reserved'::text, 'redeemed'::text, 'released'::text])))`
 
-**Triggers:** `trg_promotion_redemptions_updated_at`
+**Triggers:** `trg_promotion_redemptions_limits`, `trg_promotion_redemptions_updated_at`
 
 ## `promotion_rules`
 
@@ -2910,7 +2953,7 @@ Immutable priced offer. Reproducible from tariff/policy versions and the pricing
 - `ck_quotes_total_consistent` (check): `CHECK ((total_minor = ((subtotal_minor - discount_minor) + tax_minor)))`
 - `ck_quotes_total_minor_fmt` (check): `CHECK ((total_minor >= 0))`
 
-**Triggers:** `trg_quotes_capacity`, `trg_quotes_fare_totals`, `trg_quotes_immutable`, `trg_quotes_no_delete`, `trg_quotes_updated_at`
+**Triggers:** `trg_quotes_capacity`, `trg_quotes_fare_totals`, `trg_quotes_immutable`, `trg_quotes_no_delete`, `trg_quotes_offerable`, `trg_quotes_updated_at`
 
 ## `reconciliation_items`
 
@@ -3395,7 +3438,7 @@ Operating zones with PostGIS boundaries and operational lead/buffer settings.
 - `ck_service_areas_pre_buffer_minutes_nonneg` (check): `CHECK ((pre_buffer_minutes >= 0))`
 - `ck_service_areas_status` (check): `CHECK ((status = ANY (ARRAY['draft'::text, 'active'::text, 'inactive'::text])))`
 
-**Triggers:** `trg_service_areas_updated_at`
+**Triggers:** `trg_service_areas_no_overlap`, `trg_service_areas_updated_at`
 
 ## `service_types`
 
@@ -3423,7 +3466,7 @@ Travel service types (local, airport transfer, outstation, ...). Seeded referenc
 - `ck_service_types_status` (check): `CHECK ((status = ANY (ARRAY['active'::text, 'inactive'::text])))`
 - `ck_service_types_trip_type` (check): `CHECK ((trip_type = ANY (ARRAY['one_way'::text, 'round_trip'::text, 'hourly_rental'::text, 'multi_day'::text, 'airport_transfer'::text])))`
 
-**Triggers:** `trg_service_types_updated_at`
+**Triggers:** `trg_service_types_code_immutable`, `trg_service_types_updated_at`
 
 ## `setting_versions`
 
@@ -3520,19 +3563,33 @@ Metadata for files held in private storage. Binary content is never stored in Po
 | created_at | timestamptz | no | now() |  |
 | updated_at | timestamptz | no | now() |  |
 | deleted_at | timestamptz | yes |  |  |
+| scan_engine | varchar(60) | yes |  |  |
+| scan_engine_version | varchar(120) | yes |  |  |
+| scanned_at | timestamptz | yes |  |  |
+| scanned_sha256 | bpchar(64) | yes |  |  |
+| scan_attempts | int4 | no | 0 |  |
+| scan_next_attempt_at | timestamptz | yes |  |  |
+| scan_lease_until | timestamptz | yes |  |  |
+| scan_failure_code | varchar(60) | yes |  |  |
 
 **Constraints**
 
 - `ck_stored_files_category` (check): `CHECK ((category = ANY (ARRAY['vehicle_document'::text, 'driver_document'::text, 'partner_document'::text, 'support_attachment'::text, 'trip_receipt'::text, 'invoice_pdf'::text, 'profile_photo'::text, 'vehicle_photo'::text, 'enquiry_attachment'::text, 'cms_asset'::text, 'other'::text])))`
+- `ck_stored_files_documents_never_skip_scan` (check): `CHECK (((category <> ALL (ARRAY['vehicle_document'::text, 'driver_document'::text, 'partner_document'::text])) OR (scan_status <> 'skipped'::text)))`
 - `ck_stored_files_mime_format` (check): `CHECK (((mime_type)::text ~ '^[a-z0-9.+-]+/[a-z0-9.+-]+$'::text))`
+- `ck_stored_files_scan_attempts_nonneg` (check): `CHECK ((scan_attempts >= 0))`
+- `ck_stored_files_scan_clean_bound` (check): `CHECK (((scan_status <> 'clean'::text) OR ((scanned_at IS NOT NULL) AND (scanned_sha256 = sha256) AND (scan_engine IS NOT NULL))))`
+- `ck_stored_files_scan_infected_recorded` (check): `CHECK (((scan_status <> 'infected'::text) OR ((scanned_at IS NOT NULL) AND (scanned_sha256 = sha256))))`
 - `ck_stored_files_scan_status` (check): `CHECK ((scan_status = ANY (ARRAY['pending'::text, 'clean'::text, 'infected'::text, 'failed'::text, 'skipped'::text])))`
+- `ck_stored_files_scanned_sha256_fmt` (check): `CHECK (((scanned_sha256 IS NULL) OR (scanned_sha256 ~ '^[0-9a-f]{64}$'::text)))`
 - `ck_stored_files_sha256_fmt` (check): `CHECK ((sha256 ~ '^[0-9a-f]{64}$'::text))`
 - `ck_stored_files_size_bytes_pos` (check): `CHECK ((size_bytes > 0))`
 - `ck_stored_files_storage_key_relative` (check): `CHECK (((storage_key)::text !~ '(^/\|\.\.\|^[A-Za-z]:)'::text))`
 - `ck_stored_files_storage_provider` (check): `CHECK ((storage_provider = ANY (ARRAY['local'::text, 's3'::text])))`
 - `ck_stored_files_verification_status` (check): `CHECK ((verification_status = ANY (ARRAY['unverified'::text, 'verified'::text, 'rejected'::text])))`
+- `ck_stored_files_verified_requires_clean_scan` (check): `CHECK (((verification_status <> 'verified'::text) OR (scan_status = 'clean'::text)))`
 
-**Triggers:** `trg_stored_files_updated_at`
+**Triggers:** `trg_stored_files_guard`, `trg_stored_files_updated_at`
 
 ## `support_categories`
 
@@ -3742,7 +3799,7 @@ Applicability envelope of a tariff (service type x area x category x route x pac
 - `ck_tariff_plans_priority_nonneg` (check): `CHECK ((priority >= 0))`
 - `ck_tariff_plans_status` (check): `CHECK ((status = ANY (ARRAY['draft'::text, 'active'::text, 'archived'::text])))`
 
-**Triggers:** `trg_tariff_plans_updated_at`
+**Triggers:** `trg_tariff_plans_code_immutable`, `trg_tariff_plans_updated_at`
 
 ## `tariff_rules`
 
@@ -3930,7 +3987,7 @@ Configurable travel packages (e.g. hourly rental, multi-day). No price: pricing 
 - `ck_travel_packages_included_positive` (check): `CHECK ((((included_hours IS NULL) OR (included_hours > 0)) AND ((included_km IS NULL) OR (included_km > 0)) AND ((included_days IS NULL) OR (included_days > 0))))`
 - `ck_travel_packages_status` (check): `CHECK ((status = ANY (ARRAY['draft'::text, 'active'::text, 'inactive'::text])))`
 
-**Triggers:** `trg_travel_packages_updated_at`
+**Triggers:** `trg_travel_packages_code_immutable`, `trg_travel_packages_updated_at`
 
 ## `trip_completion_records`
 
@@ -4249,7 +4306,7 @@ Centralised identity root for customers, drivers, staff and partner users. Holds
 
 ## `vehicle_categories`
 
-Configurable vehicle categories (4-16 passengers). Carries no pricing.
+Configurable vehicle categories (1-16 passengers, driver or rider excluded). Carries no pricing.
 
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
@@ -4269,17 +4326,21 @@ Configurable vehicle categories (4-16 passengers). Carries no pricing.
 | created_at | timestamptz | no | now() |  |
 | updated_at | timestamptz | no | now() |  |
 | deleted_at | timestamptz | yes |  |  |
+| min_passenger_capacity | int2 | yes |  |  |
+| operating_eligibility | text | no | 'eligible'::text |  |
 
 **Constraints**
 
-- `ck_vehicle_categories_capacity_range` (check): `CHECK (((passenger_capacity >= 4) AND (passenger_capacity <= 16)))`
+- `ck_vehicle_categories_capacity_range` (check): `CHECK (((passenger_capacity >= 1) AND (passenger_capacity <= 16)))`
 - `ck_vehicle_categories_code_format` (check): `CHECK (((code)::text ~ '^[A-Z0-9_]+$'::text))`
 - `ck_vehicle_categories_display_order_nonneg` (check): `CHECK ((display_order >= 0))`
 - `ck_vehicle_categories_large_luggage_capacity_nonneg` (check): `CHECK ((large_luggage_capacity >= 0))`
+- `ck_vehicle_categories_min_capacity_range` (check): `CHECK (((min_passenger_capacity IS NULL) OR ((min_passenger_capacity >= 1) AND (min_passenger_capacity <= passenger_capacity))))`
+- `ck_vehicle_categories_operating_eligibility` (check): `CHECK ((operating_eligibility = ANY (ARRAY['eligible'::text, 'compliance_pending'::text])))`
 - `ck_vehicle_categories_rank_order_nonneg` (check): `CHECK ((rank_order >= 0))`
 - `ck_vehicle_categories_small_luggage_capacity_nonneg` (check): `CHECK ((small_luggage_capacity >= 0))`
 - `ck_vehicle_categories_status` (check): `CHECK ((status = ANY (ARRAY['draft'::text, 'active'::text, 'inactive'::text])))`
-- `ck_vehicle_categories_vehicle_class` (check): `CHECK ((vehicle_class = ANY (ARRAY['hatchback'::text, 'sedan'::text, 'suv'::text, 'mpv'::text, 'van'::text, 'tempo_traveller'::text, 'mini_bus'::text, 'other'::text])))`
+- `ck_vehicle_categories_vehicle_class` (check): `CHECK ((vehicle_class = ANY (ARRAY['hatchback'::text, 'sedan'::text, 'suv'::text, 'mpv'::text, 'van'::text, 'tempo_traveller'::text, 'mini_bus'::text, 'motorcycle'::text, 'scooter'::text, 'other'::text])))`
 
 **Triggers:** `trg_vehicle_categories_updated_at`
 
@@ -4303,6 +4364,41 @@ Amenities / features offered by a vehicle category.
 
 **Triggers:** `trg_vehicle_category_features_updated_at`
 
+## `vehicle_document_policies`
+
+Vehicle document requirement policies (Phase 11.10, D-31). Override document_types.is_required per scope; most specific active policy wins. No statutory content is seeded.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| id | uuid | no | gen_random_uuid() | PK |
+| document_type_id | uuid | no |  | FK to document_types |
+| vehicle_class | text | yes |  |  |
+| vehicle_category_id | uuid | yes |  | FK to vehicle_categories |
+| state_id | uuid | yes |  | FK to states |
+| city_id | uuid | yes |  | FK to cities |
+| requirement | text | no |  |  |
+| effective_from | date | no | CURRENT_DATE |  |
+| effective_until | date | yes |  |  |
+| status | text | no | 'draft'::text |  |
+| source_reference | varchar(300) | yes |  |  |
+| approved_by | uuid | yes |  | FK to users |
+| approved_at | timestamptz | yes |  |  |
+| validity | daterange | yes |  | generated |
+| scope_key | text | yes |  | generated |
+| created_at | timestamptz | no | now() |  |
+| updated_at | timestamptz | no | now() |  |
+
+**Constraints**
+
+- `ck_vehicle_document_policies_active_requires_approval` (check): `CHECK (((status <> 'active'::text) OR ((approved_by IS NOT NULL) AND (approved_at IS NOT NULL))))`
+- `ck_vehicle_document_policies_effective_order` (check): `CHECK (((effective_until IS NULL) OR (effective_until >= effective_from)))`
+- `ck_vehicle_document_policies_requirement` (check): `CHECK ((requirement = ANY (ARRAY['required'::text, 'optional'::text])))`
+- `ck_vehicle_document_policies_status` (check): `CHECK ((status = ANY (ARRAY['draft'::text, 'active'::text, 'retired'::text])))`
+- `ck_vehicle_document_policies_vehicle_class` (check): `CHECK ((vehicle_class = ANY (ARRAY['hatchback'::text, 'sedan'::text, 'suv'::text, 'mpv'::text, 'van'::text, 'tempo_traveller'::text, 'mini_bus'::text, 'motorcycle'::text, 'scooter'::text, 'other'::text])))`
+- `ex_vehicle_document_policies_one_active_per_scope_period` (exclusion): `EXCLUDE USING gist (scope_key WITH =, validity WITH &&) WHERE ((status = 'active'::text))`
+
+**Triggers:** `trg_vehicle_document_policies_updated_at`
+
 ## `vehicle_documents`
 
 Vehicle compliance documents (registration, insurance, fitness, permit).
@@ -4322,15 +4418,19 @@ Vehicle compliance documents (registration, insurance, fitness, permit).
 | rejection_reason | text | yes |  |  |
 | created_at | timestamptz | no | now() |  |
 | updated_at | timestamptz | no | now() |  |
+| document_number_encrypted | text | yes |  |  |
+| document_number_last4 | varchar(4) | yes |  |  |
 
 **Constraints**
 
+- `ck_vehicle_documents_document_number_last4_needs_value` (check): `CHECK (((document_number_last4 IS NULL) OR (document_number_encrypted IS NOT NULL)))`
+- `ck_vehicle_documents_no_plaintext_document_number` (check): `CHECK ((document_number IS NULL)) NOT VALID`
 - `ck_vehicle_documents_rejection_has_reason` (check): `CHECK (((status <> 'rejected'::text) OR (rejection_reason IS NOT NULL)))`
 - `ck_vehicle_documents_review_complete` (check): `CHECK (((status <> ALL (ARRAY['approved'::text, 'rejected'::text])) OR ((reviewed_by IS NOT NULL) AND (reviewed_at IS NOT NULL))))`
 - `ck_vehicle_documents_status` (check): `CHECK ((status = ANY (ARRAY['uploaded'::text, 'under_review'::text, 'approved'::text, 'rejected'::text, 'expired'::text, 'superseded'::text])))`
 - `ck_vehicle_documents_validity_order` (check): `CHECK (((expires_on IS NULL) OR (issued_on IS NULL) OR (expires_on >= issued_on)))`
 
-**Triggers:** `trg_vehicle_documents_updated_at`
+**Triggers:** `trg_vehicle_documents_file_guard`, `trg_vehicle_documents_updated_at`
 
 ## `vehicle_maintenance_records`
 
@@ -4360,6 +4460,26 @@ Maintenance work; scheduled windows are mirrored as availability_blocks (kind=ma
 - `ck_vehicle_maintenance_records_window_order` (check): `CHECK ((scheduled_end > scheduled_start))`
 
 **Triggers:** `trg_vehicle_maintenance_records_updated_at`
+
+## `vehicle_photos`
+
+Vehicle photo gallery (Phase 11.9). AUTHORITATIVE primary-photo state: vehicles.primary_photo_file_id is a mirror written only by the sync trigger.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| id | uuid | no | gen_random_uuid() | PK |
+| vehicle_id | uuid | no |  | FK to vehicles |
+| file_id | uuid | no |  | FK to stored_files |
+| position | int2 | no | 0 |  |
+| is_primary | bool | no | false |  |
+| created_at | timestamptz | no | now() |  |
+| updated_at | timestamptz | no | now() |  |
+
+**Constraints**
+
+- `ck_vehicle_photos_position_nonneg` (check): `CHECK (("position" >= 0))`
+
+**Triggers:** `trg_vehicle_photos_guard`, `trg_vehicle_photos_sync_primary`, `trg_vehicle_photos_updated_at`
 
 ## `vehicle_status_history`
 
@@ -4406,7 +4526,7 @@ Concrete vehicles. Document validity is derived from approved vehicle_documents.
 
 - `ck_vehicles_large_luggage_capacity_nonneg` (check): `CHECK ((large_luggage_capacity >= 0))`
 - `ck_vehicles_registration_format` (check): `CHECK (((registration_number)::text ~ '^[A-Z0-9]{6,20}$'::text))`
-- `ck_vehicles_seating_range` (check): `CHECK (((seating_capacity >= 4) AND (seating_capacity <= 16)))`
+- `ck_vehicles_seating_range` (check): `CHECK (((seating_capacity >= 1) AND (seating_capacity <= 16)))`
 - `ck_vehicles_small_luggage_capacity_nonneg` (check): `CHECK ((small_luggage_capacity >= 0))`
 - `ck_vehicles_status` (check): `CHECK ((status = ANY (ARRAY['pending_approval'::text, 'active'::text, 'inactive'::text, 'maintenance'::text, 'suspended'::text, 'retired'::text])))`
 - `ck_vehicles_year_range` (check): `CHECK (((manufacturing_year >= 1990) AND (manufacturing_year <= 2100)))`

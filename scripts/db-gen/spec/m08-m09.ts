@@ -163,6 +163,41 @@ export const m08: MigrationSpec = {
       ],
       sql: [
         `CREATE TRIGGER trg_bookings_snapshot_immutable BEFORE UPDATE ON bookings FOR EACH ROW EXECUTE FUNCTION fn_forbid_column_change('booking_number','customer_id','quote_id','service_type_id','service_area_id','currency','subtotal_minor','discount_minor','tax_minor','total_minor','amount_due_now_minor','tariff_version_id','cancellation_policy_version_id','rescheduling_policy_version_id')`,
+        `CREATE FUNCTION fn_check_booking_commercial() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
+DECLARE
+  v_cat_status text; v_cat_elig text; v_area_status text; v_type_status text;
+BEGIN
+  IF TG_OP = 'UPDATE' AND (NEW.booking_status <> 'confirmed' OR OLD.booking_status = 'confirmed') THEN
+    RETURN NEW;
+  END IF;
+  SELECT status, operating_eligibility INTO v_cat_status, v_cat_elig FROM vehicle_categories WHERE id = NEW.vehicle_category_id AND deleted_at IS NULL;
+  IF v_cat_status IS DISTINCT FROM 'active' OR v_cat_elig IS DISTINCT FROM 'eligible' THEN
+    RAISE EXCEPTION 'vehicle category % cannot be booked (status %, operating eligibility %)', NEW.vehicle_category_id, v_cat_status, v_cat_elig USING ERRCODE = 'integrity_constraint_violation';
+  END IF;
+  SELECT status INTO v_area_status FROM service_areas WHERE id = NEW.service_area_id AND deleted_at IS NULL;
+  IF v_area_status IS DISTINCT FROM 'active' THEN
+    RAISE EXCEPTION 'service area % cannot be booked (status %)', NEW.service_area_id, v_area_status USING ERRCODE = 'integrity_constraint_violation';
+  END IF;
+  SELECT status INTO v_type_status FROM service_types WHERE id = NEW.service_type_id;
+  IF v_type_status IS DISTINCT FROM 'active' THEN
+    RAISE EXCEPTION 'service type % cannot be booked (status %)', NEW.service_type_id, v_type_status USING ERRCODE = 'integrity_constraint_violation';
+  END IF;
+  IF NEW.scheduled_start_at <= now() THEN
+    RAISE EXCEPTION 'booking pickup % is not in the future', NEW.scheduled_start_at USING ERRCODE = 'integrity_constraint_violation';
+  END IF;
+  RETURN NEW;
+END
+$$`,
+        `CREATE TRIGGER trg_bookings_commercial BEFORE INSERT OR UPDATE OF booking_status ON bookings FOR EACH ROW EXECUTE FUNCTION fn_check_booking_commercial()`,
+        `CREATE FUNCTION fn_check_booking_terminal() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
+BEGIN
+  IF OLD.booking_status IN ('completed', 'cancelled', 'expired', 'no_show') AND NEW.booking_status <> OLD.booking_status THEN
+    RAISE EXCEPTION 'booking % is % and cannot change status', OLD.id, OLD.booking_status USING ERRCODE = 'integrity_constraint_violation';
+  END IF;
+  RETURN NEW;
+END
+$$`,
+        `CREATE TRIGGER trg_bookings_terminal BEFORE UPDATE OF booking_status ON bookings FOR EACH ROW EXECUTE FUNCTION fn_check_booking_terminal()`,
       ],
     },
     {

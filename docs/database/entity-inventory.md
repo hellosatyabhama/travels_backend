@@ -1,6 +1,6 @@
 # Entity inventory
 
-_Generated from the live schema by `npm run db:docs`. 166 tables._
+_Generated from the live schema by `npm run db:docs`. 169 tables._
 
 | Table | Domain | Kind | Columns | FKs | Description |
 |---|---|---|---|---|---|
@@ -49,7 +49,7 @@ _Generated from the live schema by `npm run db:docs`. 166 tables._
 | `document_types` | fleet | configuration | 11 | 0 | Document type catalogue (registration, insurance, licence ...). Seeded reference data. |
 | `document_verifications` | fleet | audit | 8 | 4 | Append-only review trail for vehicle, driver and partner documents (explicit FKs, no polymorphism). |
 | `driver_availability` | fleet | configuration | 10 | 1 | Recurring weekly working windows in local (Asia/Kolkata) time. Overnight windows are split. |
-| `driver_documents` | fleet | master | 13 | 4 | Driver documents (licence, ID, police verification ...). |
+| `driver_documents` | fleet | master | 15 | 4 | Driver documents (licence, ID, police verification ...). |
 | `driver_earnings` | billing | transactional | 16 | 4 | Per-trip driver earning snapshot; unique per (driver, trip, bill version) so repeated completion cannot duplicate earnings. |
 | `driver_location_latest` | trips | transactional | 8 | 2 | Latest known location per driver (upserted). Supports nearest-driver spatial queries. |
 | `driver_locations` | trips | event | 10 | 3 | High-volume location history, range-partitioned monthly by recorded_at (retention by dropping partitions). |
@@ -64,10 +64,10 @@ _Generated from the live schema by `npm run db:docs`. 166 tables._
 | `file_access_records` | administration | audit | 7 | 2 | Append-only log of access to stored files (no public paths are ever issued). |
 | `financial_ledger_entries` | billing | audit | 17 | 5 | Append-only single-entry sub-ledger with explicit debit/credit and journal grouping. Each journal must balance at commit (deferred trigger). |
 | `fleet_partner_addresses` | fleet | master | 14 | 1 | Registered / operating / billing addresses of a partner. |
-| `fleet_partner_documents` | fleet | master | 13 | 4 | Partner KYC / business documents. |
+| `fleet_partner_documents` | fleet | master | 15 | 4 | Partner KYC / business documents. |
 | `fleet_partner_earnings` | billing | transactional | 15 | 4 | Per-trip fleet partner earning snapshot. |
 | `fleet_partner_users` | fleet | association | 7 | 2 | Membership of platform users in a fleet partner organisation. |
-| `fleet_partners` | fleet | master | 17 | 1 | Fleet operators (individual or business). Self-service portal is a future phase. |
+| `fleet_partners` | fleet | master | 19 | 1 | Fleet operators (individual or business). Self-service portal is a future phase. |
 | `idempotency_records` | platform | integration | 13 | 1 | Scoped idempotency keys with request fingerprints. Same key + different fingerprint = conflict. |
 | `inventory_holds` | inventory | transactional | 15 | 4 | Temporary category-capacity holds placed at checkout; expire automatically. |
 | `inventory_pools` | inventory | configuration | 7 | 2 | Sellable category capacity per service area. The row lock on a pool serialises category-level allocation. |
@@ -77,6 +77,7 @@ _Generated from the live schema by `npm run db:docs`. 166 tables._
 | `invoice_tax_components` | billing | historical | 8 | 2 | Tax breakdown (CGST/SGST/IGST/cess) per invoice or item. |
 | `invoices` | billing | transactional | 23 | 6 | Issued tax documents. Immutable once issued; corrections go through credit notes. |
 | `legal_documents` | customers | master | 14 | 1 | Versioned legal texts (terms, privacy, cancellation policy, consents). Reused by CMS policy pages. |
+| `licence_vehicle_class_rules` | fleet | configuration | 13 | 1 | Approved driving-licence class to vehicle class compatibility rules (Phase 11.18, D-30). No official mapping is seeded; no rule means incompatible. |
 | `mfa_recovery_codes` | identity | master | 5 | 1 | Hashed single-use MFA recovery codes. |
 | `mfa_reset_events` | identity | audit | 5 | 2 | Append-only history of MFA resets. |
 | `notification_delivery_attempts` | notifications | transactional | 12 | 1 | Per-attempt delivery results and provider references (safe retries). |
@@ -137,7 +138,7 @@ _Generated from the live schema by `npm run db:docs`. 166 tables._
 | `setting_versions` | administration | historical | 10 | 2 | Append-only effective-dated values of a setting. Non-overlapping validity per setting. |
 | `sos_alerts` | support | event | 12 | 5 | SOS triggers with location snapshot. Response workflow is operational, not guaranteed emergency response. |
 | `states` | catalogue | master | 8 | 1 | States / union territories. |
-| `stored_files` | administration | master | 17 | 1 | Metadata for files held in private storage. Binary content is never stored in PostgreSQL. |
+| `stored_files` | administration | master | 25 | 1 | Metadata for files held in private storage. Binary content is never stored in PostgreSQL. |
 | `support_categories` | support | configuration | 9 | 0 | Support ticket categories. Seeded reference data. |
 | `support_ticket_assignments` | support | historical | 6 | 3 | Assignment history of tickets; at most one active assignment. |
 | `support_ticket_attachments` | support | association | 6 | 4 | Files attached to a ticket (explicit FKs, no polymorphism). |
@@ -163,10 +164,12 @@ _Generated from the live schema by `npm run db:docs`. 166 tables._
 | `user_roles` | identity | association | 9 | 5 | Role assignments. Partner-scoped roles carry partner_id (FK added in cross-domain migration). |
 | `user_sessions` | identity | transactional | 17 | 1 | Device sessions. device_id is client-asserted metadata, NOT cryptographic device binding. |
 | `users` | identity | master | 17 | 1 | Centralised identity root for customers, drivers, staff and partner users. Holds claimed contact data only; credentials live elsewhere. |
-| `vehicle_categories` | catalogue | master | 16 | 1 | Configurable vehicle categories (4-16 passengers). Carries no pricing. |
+| `vehicle_categories` | catalogue | master | 18 | 1 | Configurable vehicle categories (1-16 passengers, driver or rider excluded). Carries no pricing. |
 | `vehicle_category_features` | catalogue | association | 7 | 1 | Amenities / features offered by a vehicle category. |
-| `vehicle_documents` | fleet | master | 13 | 4 | Vehicle compliance documents (registration, insurance, fitness, permit). |
+| `vehicle_document_policies` | fleet | configuration | 17 | 5 | Vehicle document requirement policies (Phase 11.10, D-31). Override document_types.is_required per scope; most specific active policy wins. No statutory content is seeded. |
+| `vehicle_documents` | fleet | master | 15 | 4 | Vehicle compliance documents (registration, insurance, fitness, permit). |
 | `vehicle_maintenance_records` | fleet | transactional | 13 | 2 | Maintenance work; scheduled windows are mirrored as availability_blocks (kind=maintenance). |
+| `vehicle_photos` | fleet | association | 7 | 2 | Vehicle photo gallery (Phase 11.9). AUTHORITATIVE primary-photo state: vehicles.primary_photo_file_id is a mirror written only by the sync trigger. |
 | `vehicle_status_history` | fleet | historical | 7 | 2 | Append-only vehicle status transitions. |
 | `vehicles` | fleet | master | 18 | 4 | Concrete vehicles. Document validity is derived from approved vehicle_documents. |
 | `webhook_events` | payments | integration | 13 | 0 | Inbound provider webhook events. (provider, event_id) uniqueness blocks duplicate processing. |

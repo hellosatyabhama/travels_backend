@@ -1,6 +1,6 @@
 # RBAC
 
-Seed: 9 roles, 108 permissions, 315 mappings (unchanged; verified by `test/database/auth-phase9.db-spec.ts`). Roles are scoped `platform` or `partner`; authorisation is by **permission**, not role name.
+Seed: 9 roles, 108 permissions, 317 mappings (315 from Phase 8 plus `OPERATIONS` → `fleet:approve` and `OPERATIONS` → `vehicles:approve`, approved Phase 11 decision D-02; verified by `test/database/auth-phase9.db-spec.ts`). Roles are scoped `platform` or `partner`; authorisation is by **permission**, not role name.
 
 ## Guards
 Registered globally in `AuthModule` (deny by default; `@Public()` opts out). Execution order, after the existing global `RateLimitGuard` (so public routes remain rate limited):

@@ -10,7 +10,7 @@ import { CustomerContextService } from './customer-context.service';
 import { AdminCustomersController } from './admin/admin-customers.controller';
 import { AdminCustomersService } from './admin/admin-customers.service';
 import { ProfilePictureService } from './media/profile-picture.service';
-import { ProfileImageProcessor } from './media/image-processor';
+import { ImageProcessingModule } from '../../infrastructure/images/image-processing.module';
 import { ProfilePictureCleanupService } from './media/profile-picture-cleanup.service';
 import { CustomerAddressService } from './self/customer-address.service';
 import { CustomerConsentService } from './self/customer-consent.service';
@@ -26,12 +26,12 @@ import { MeAddressesController, MeConsentController, MeEmergencyContactsControll
  * the authenticated customer, so those generated modules stay untouched.
  */
 @Module({
-  imports: [TypeOrmModule.forFeature([CustomerProfile, CustomerStatusHistory, CustomerPreference, AccountDeletionRequest]), AuthModule],
+  imports: [TypeOrmModule.forFeature([CustomerProfile, CustomerStatusHistory, CustomerPreference, AccountDeletionRequest]), AuthModule, ImageProcessingModule],
   exports: [TypeOrmModule, CustomerContextService, CustomerAuditService],
   controllers: [CustomersController, MeController, MeAddressesController, MeEmergencyContactsController, MeConsentController, PublicLegalController, AdminCustomersController],
   providers: [
     CustomersService, CustomerAuditService, CustomerContextService, CustomerProfileService, CustomerAddressService, EmergencyContactService,
-    CustomerConsentService, CustomerLifecycleService, ProfilePictureService, ProfileImageProcessor, ProfilePictureCleanupService, AdminCustomersService,
+    CustomerConsentService, CustomerLifecycleService, ProfilePictureService, ProfilePictureCleanupService, AdminCustomersService,
   ],
 })
 export class CustomersModule {}

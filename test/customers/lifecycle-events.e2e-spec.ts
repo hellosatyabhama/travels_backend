@@ -127,8 +127,9 @@ describe('customer lifecycle events and the outbox dispatcher', () => {
       const e = await publish(type);
       const router = new OutboxRouter(registry, ctx.app.get(ConfigService)); // the app's own router runs no worker when the mail worker is off
       router.onApplicationBootstrap();
-      // dispatch until our event went out (other pending routed events, e.g. leftover mail, may be older)
-      for (let i = 0; i < 60 && (await ctx.ds.query(`SELECT status FROM outbox_events WHERE id = $1`, [e.id]))[0].status === 'pending'; i++) await ctx.app.get(OutboxDispatcher).dispatchOne();
+      // dispatch OUR event by id: the scheduled dispatcher takes the oldest routed event first, and earlier suites leave a backlog of pending
+      // authentication mail events (the mail worker is off in tests) that can exceed any fixed loop bound
+      expect(await ctx.app.get(OutboxDispatcher).dispatchOne(e.id)).toBe(true);
       for (let i = 0; i < 50 && !handled.length; i++) await new Promise((r) => setTimeout(r, 100));
       expect(handled).toEqual([e.id]);
       // unroutable: explicit replay of an event no consumer declares fails visibly instead of being completed

@@ -1,6 +1,6 @@
 # Constraints and invariants
 
-_Generated counts: 167 primary keys, 380 foreign keys, 600 checks, 14 exclusion constraints, 187 triggers, 25 functions._
+_Generated counts: 170 primary keys, 388 foreign keys, 627 checks, 16 exclusion constraints, 206 triggers, 45 functions._
 
 ## Exclusion constraints
 
@@ -13,11 +13,13 @@ _Generated counts: 167 primary keys, 380 foreign keys, 600 checks, 14 exclusion 
 - `driver_vehicle_assignments.ex_driver_vehicle_assignments_driver_no_overlap`: `EXCLUDE USING gist (driver_id WITH =, valid_during WITH &&) WHERE ((status = 'active'::text))`
 - `driver_vehicle_assignments.ex_driver_vehicle_assignments_vehicle_no_overlap`: `EXCLUDE USING gist (vehicle_id WITH =, valid_during WITH &&) WHERE ((status = 'active'::text))`
 - `legal_documents.ex_legal_documents_no_overlapping_published`: `EXCLUDE USING gist (doc_type WITH =, language WITH =, tstzrange(effective_from, effective_until, '[)'::text) WITH &&) WHERE ((status = 'published'::text))`
+- `licence_vehicle_class_rules.ex_licence_vehicle_class_rules_one_active_per_pair_period`: `EXCLUDE USING gist (scope_key WITH =, validity WITH &&) WHERE ((status = 'active'::text))`
 - `policy_versions.ex_policy_versions_no_overlap_published`: `EXCLUDE USING gist (policy_definition_id WITH =, validity WITH &&) WHERE ((status = 'published'::text))`
 - `rescheduling_policy_rules.ex_rescheduling_policy_rules_no_overlapping_tiers`: `EXCLUDE USING gist (policy_version_id WITH =, hours_range WITH &&)`
 - `setting_versions.ex_setting_versions_no_overlap`: `EXCLUDE USING gist (setting_id WITH =, validity WITH &&)`
 - `tariff_versions.ex_tariff_versions_no_overlap_published`: `EXCLUDE USING gist (tariff_plan_id WITH =, validity WITH &&) WHERE ((status = 'published'::text))`
 - `tax_rates.ex_tax_rates_no_overlap_active`: `EXCLUDE USING gist (code WITH =, validity WITH &&) WHERE ((status = 'active'::text))`
+- `vehicle_document_policies.ex_vehicle_document_policies_one_active_per_scope_period`: `EXCLUDE USING gist (scope_key WITH =, validity WITH &&) WHERE ((status = 'active'::text))`
 
 ## Triggers
 
@@ -48,10 +50,12 @@ _Generated counts: 167 primary keys, 380 foreign keys, 600 checks, 14 exclusion 
 | booking_requirements | `trg_booking_requirements_updated_at` |
 | booking_reschedule_requests | `trg_booking_reschedule_requests_updated_at` |
 | bookings | `trg_bookings_capacity` |
+| bookings | `trg_bookings_commercial` |
 | bookings | `trg_bookings_fare_totals` |
 | bookings | `trg_bookings_match_quote` |
 | bookings | `trg_bookings_no_delete` |
 | bookings | `trg_bookings_snapshot_immutable` |
+| bookings | `trg_bookings_terminal` |
 | bookings | `trg_bookings_updated_at` |
 | booking_status_history | `trg_booking_status_history_append_only` |
 | booking_stops | `trg_booking_stops_updated_at` |
@@ -81,11 +85,14 @@ _Generated counts: 167 primary keys, 380 foreign keys, 600 checks, 14 exclusion 
 | document_types | `trg_document_types_updated_at` |
 | document_verifications | `trg_document_verifications_append_only` |
 | driver_availability | `trg_driver_availability_updated_at` |
+| driver_documents | `trg_driver_documents_file_guard` |
 | driver_documents | `trg_driver_documents_updated_at` |
 | driver_earnings | `trg_driver_earnings_no_delete` |
 | driver_earnings | `trg_driver_earnings_updated_at` |
 | driver_profiles | `trg_driver_profiles_updated_at` |
 | driver_status_history | `trg_driver_status_history_append_only` |
+| driver_vehicle_assignments | `trg_driver_vehicle_assignments_default_vehicle` |
+| driver_vehicle_assignments | `trg_driver_vehicle_assignments_guard` |
 | driver_vehicle_assignments | `trg_driver_vehicle_assignments_updated_at` |
 | email_verification_tokens | `trg_email_verification_tokens_check` |
 | emergency_contacts | `trg_emergency_contacts_updated_at` |
@@ -95,6 +102,7 @@ _Generated counts: 167 primary keys, 380 foreign keys, 600 checks, 14 exclusion 
 | financial_ledger_entries | `trg_financial_ledger_entries_append_only` |
 | financial_ledger_entries | `trg_ledger_journal_balance` |
 | fleet_partner_addresses | `trg_fleet_partner_addresses_updated_at` |
+| fleet_partner_documents | `trg_fleet_partner_documents_file_guard` |
 | fleet_partner_documents | `trg_fleet_partner_documents_updated_at` |
 | fleet_partner_earnings | `trg_fleet_partner_earnings_no_delete` |
 | fleet_partner_earnings | `trg_fleet_partner_earnings_updated_at` |
@@ -112,6 +120,7 @@ _Generated counts: 167 primary keys, 380 foreign keys, 600 checks, 14 exclusion 
 | invoice_tax_components | `trg_invoice_tax_components_append_only` |
 | legal_documents | `trg_legal_documents_locked` |
 | legal_documents | `trg_legal_documents_updated_at` |
+| licence_vehicle_class_rules | `trg_licence_vehicle_class_rules_updated_at` |
 | mfa_reset_events | `trg_mfa_reset_events_append_only` |
 | notification_delivery_attempts | `trg_notification_delivery_attempts_updated_at` |
 | notification_events | `trg_notification_events_append_only` |
@@ -143,6 +152,7 @@ _Generated counts: 167 primary keys, 380 foreign keys, 600 checks, 14 exclusion 
 | policy_versions | `trg_policy_versions_locked` |
 | policy_versions | `trg_policy_versions_updated_at` |
 | pricing_components | `trg_pricing_components_updated_at` |
+| promotion_redemptions | `trg_promotion_redemptions_limits` |
 | promotion_redemptions | `trg_promotion_redemptions_updated_at` |
 | promotion_rules | `trg_promotion_rules_updated_at` |
 | promotions | `trg_promotions_updated_at` |
@@ -152,6 +162,7 @@ _Generated counts: 167 primary keys, 380 foreign keys, 600 checks, 14 exclusion 
 | quotes | `trg_quotes_fare_totals` |
 | quotes | `trg_quotes_immutable` |
 | quotes | `trg_quotes_no_delete` |
+| quotes | `trg_quotes_offerable` |
 | quotes | `trg_quotes_updated_at` |
 | quote_stops | `trg_quote_stops_append_only` |
 | reconciliation_items | `trg_reconciliation_items_updated_at` |
@@ -172,11 +183,14 @@ _Generated counts: 167 primary keys, 380 foreign keys, 600 checks, 14 exclusion 
 | route_stops | `trg_route_stops_updated_at` |
 | safety_incident_events | `trg_safety_incident_events_append_only` |
 | safety_incidents | `trg_safety_incidents_updated_at` |
+| service_areas | `trg_service_areas_no_overlap` |
 | service_areas | `trg_service_areas_updated_at` |
+| service_types | `trg_service_types_code_immutable` |
 | service_types | `trg_service_types_updated_at` |
 | setting_versions | `trg_setting_versions_append_only` |
 | sos_alerts | `trg_sos_alerts_updated_at` |
 | states | `trg_states_updated_at` |
+| stored_files | `trg_stored_files_guard` |
 | stored_files | `trg_stored_files_updated_at` |
 | support_categories | `trg_support_categories_updated_at` |
 | support_ticket_messages | `trg_support_ticket_messages_append_only` |
@@ -184,6 +198,7 @@ _Generated counts: 167 primary keys, 380 foreign keys, 600 checks, 14 exclusion 
 | support_ticket_status_history | `trg_support_ticket_status_history_append_only` |
 | surcharge_rules | `trg_surcharge_rules_updated_at` |
 | system_settings | `trg_system_settings_updated_at` |
+| tariff_plans | `trg_tariff_plans_code_immutable` |
 | tariff_plans | `trg_tariff_plans_updated_at` |
 | tariff_rules | `trg_tariff_rules_parent_locked` |
 | tariff_rules | `trg_tariff_rules_updated_at` |
@@ -191,6 +206,7 @@ _Generated counts: 167 primary keys, 380 foreign keys, 600 checks, 14 exclusion 
 | tariff_versions | `trg_tariff_versions_updated_at` |
 | tax_rates | `trg_tax_rates_updated_at` |
 | tracking_sessions | `trg_tracking_sessions_updated_at` |
+| travel_packages | `trg_travel_packages_code_immutable` |
 | travel_packages | `trg_travel_packages_updated_at` |
 | trip_completion_records | `trg_trip_completion_records_append_only` |
 | trip_events | `trg_trip_events_append_only` |
@@ -206,17 +222,25 @@ _Generated counts: 167 primary keys, 380 foreign keys, 600 checks, 14 exclusion 
 | user_sessions | `trg_user_sessions_updated_at` |
 | vehicle_categories | `trg_vehicle_categories_updated_at` |
 | vehicle_category_features | `trg_vehicle_category_features_updated_at` |
+| vehicle_document_policies | `trg_vehicle_document_policies_updated_at` |
+| vehicle_documents | `trg_vehicle_documents_file_guard` |
 | vehicle_documents | `trg_vehicle_documents_updated_at` |
 | vehicle_maintenance_records | `trg_vehicle_maintenance_records_updated_at` |
+| vehicle_photos | `trg_vehicle_photos_guard` |
+| vehicle_photos | `trg_vehicle_photos_sync_primary` |
+| vehicle_photos | `trg_vehicle_photos_updated_at` |
 | vehicles | `trg_vehicles_updated_at` |
 | vehicle_status_history | `trg_vehicle_status_history_append_only` |
 
 ## Functions
 
 - `fn_allocate_inventory_hold(p_booking_id uuid, p_service_area_id uuid, p_vehicle_category_id uuid, p_units integer, p_starts_at timestamp with time zone, p_ends_at timestamp with time zone, p_expires_at timestamp with time zone, p_change_request_id uuid DEFAULT NULL::uuid)`
+- `fn_assignment_pair_blockers(p_driver uuid, p_vehicle uuid, p_doc_on date, p_policy_on date)`
 - `fn_check_assignment_eligibility()`
 - `fn_check_auth_identity()`
+- `fn_check_booking_commercial()`
 - `fn_check_booking_matches_quote()`
+- `fn_check_booking_terminal()`
 - `fn_check_category_capacity()`
 - `fn_check_contact_verification()`
 - `fn_check_credential_token()`
@@ -224,17 +248,34 @@ _Generated counts: 167 primary keys, 380 foreign keys, 600 checks, 14 exclusion 
 - `fn_check_journal_balance()`
 - `fn_check_partner_membership()`
 - `fn_check_payment_allocation()`
+- `fn_check_promotion_redemption()`
+- `fn_check_quote_offerable()`
 - `fn_check_refund_limit()`
 - `fn_check_refund_transaction_limit()`
 - `fn_check_review_eligibility()`
+- `fn_check_service_area_overlap()`
+- `fn_check_standing_assignment()`
 - `fn_check_user_role_assignment()`
 - `fn_convert_hold_to_reservation(p_hold_id uuid)`
 - `fn_create_driver_location_partition(p_month date)`
+- `fn_document_file_guard()`
+- `fn_driver_blocking_gaps(p_driver uuid, p_on date)`
+- `fn_driver_document_valid(p_driver uuid, p_type uuid, p_on date, p_ignore_expiry boolean)`
+- `fn_driver_eligibility_blockers(p_driver uuid, p_on date)`
 - `fn_forbid_child_change_when_locked()`
 - `fn_forbid_column_change()`
 - `fn_forbid_locked_change()`
 - `fn_forbid_mutation()`
 - `fn_generate_reference(prefix text, len integer)`
+- `fn_licence_class_compatible(p_driver uuid, p_vehicle_class text, p_on date)`
 - `fn_next_invoice_number(p_series text, p_financial_year text)`
 - `fn_reclaim_expired_holds()`
 - `fn_set_updated_at()`
+- `fn_stored_files_guard()`
+- `fn_sync_driver_default_vehicle()`
+- `fn_vehicle_assignment_blockers(p_vehicle uuid, p_doc_on date, p_policy_on date)`
+- `fn_vehicle_blocking_gaps(p_vehicle uuid, p_doc_on date, p_policy_on date)`
+- `fn_vehicle_document_valid(p_vehicle uuid, p_type uuid, p_on date)`
+- `fn_vehicle_effective_requirements(p_vehicle uuid, p_on date)`
+- `fn_vehicle_photo_guard()`
+- `fn_vehicle_photo_sync_primary()`

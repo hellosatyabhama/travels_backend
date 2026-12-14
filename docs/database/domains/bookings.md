@@ -235,8 +235,10 @@ erDiagram
 - `booking_policy_snapshots`: trigger `trg_booking_policy_snapshots_append_only`
 - `booking_status_history`: trigger `trg_booking_status_history_append_only`
 - `bookings`: trigger `trg_bookings_capacity`
+- `bookings`: trigger `trg_bookings_commercial`
 - `bookings`: trigger `trg_bookings_fare_totals`
 - `bookings`: trigger `trg_bookings_match_quote`
 - `bookings`: trigger `trg_bookings_no_delete`
 - `bookings`: trigger `trg_bookings_snapshot_immutable`
+- `bookings`: trigger `trg_bookings_terminal`
 - `cancellation_charges`: trigger `trg_cancellation_charges_append_only`

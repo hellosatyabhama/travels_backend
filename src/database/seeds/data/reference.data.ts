@@ -16,17 +16,44 @@ export const SERVICE_TYPES = [
   { code: 'MULTI_DAY', name: 'Multi-day outstation', trip_type: 'multi_day', billing_basis: 'multi_day', requires_return: true, display_order: 50 },
 ];
 
-// Capacities taken from the SRS examples (VEH-01). Created as DRAFT placeholders:
-// vehicle class, luggage and amenities are business decisions.
-export const VEHICLE_CATEGORIES = [4, 6, 7, 8, 10, 12, 16].map((seats, i) => ({
+// Placeholder categories from the SRS seat examples (VEH-01). Created as DRAFT: kept as seeded, never renamed or removed.
+const PLACEHOLDER_CATEGORIES = [4, 6, 7, 8, 10, 12, 16].map((seats, i) => ({
   code: `SEATER_${seats}`,
   name: `${seats}-seater`,
   vehicle_class: 'other',
+  min_passenger_capacity: null as number | null,
   passenger_capacity: seats,
+  ac_available: true,
+  operating_eligibility: 'eligible',
   rank_order: seats,
   display_order: (i + 1) * 10,
   description: 'Placeholder category: vehicle class, luggage allowance and amenities require business confirmation.',
 }));
+
+// Approved launch catalogue (decisions D-04 / D-25, revised to include two-wheelers). Created as DRAFT: staff activate them
+// (step-up required) once the business confirms luggage and amenities. Capacity counts passengers; the driver or rider is excluded.
+// Luggage is 0 (zero is a permitted allowance) and air conditioning is not offered on two-wheelers. Display order 1-9 lists them first.
+const LAUNCH_CATEGORIES: { code: string; name: string; vehicle_class: string; min: number; max: number; ac: boolean; rank: number }[] = [
+  { code: 'BIKE', name: 'Bike', vehicle_class: 'motorcycle', min: 1, max: 1, ac: false, rank: 1 },
+  { code: 'SCOOTY', name: 'Scooty', vehicle_class: 'scooter', min: 1, max: 1, ac: false, rank: 2 },
+  { code: 'HATCHBACK', name: 'Hatchback', vehicle_class: 'hatchback', min: 4, max: 4, ac: true, rank: 4 },
+  { code: 'SEDAN', name: 'Sedan', vehicle_class: 'sedan', min: 4, max: 4, ac: true, rank: 5 },
+  { code: 'COMPACT_SUV', name: 'Compact SUV', vehicle_class: 'suv', min: 4, max: 5, ac: true, rank: 6 },
+  { code: 'SUV', name: 'SUV', vehicle_class: 'suv', min: 6, max: 7, ac: true, rank: 7 },
+  { code: 'MPV', name: 'MPV', vehicle_class: 'mpv', min: 6, max: 7, ac: true, rank: 8 },
+  { code: 'TRAVELLER', name: 'Traveller', vehicle_class: 'tempo_traveller', min: 8, max: 12, ac: true, rank: 12 },
+  { code: 'MINI_BUS', name: 'Mini Bus', vehicle_class: 'mini_bus', min: 13, max: 16, ac: true, rank: 16 },
+];
+
+export const VEHICLE_CATEGORIES = [
+  ...LAUNCH_CATEGORIES.map((c, i) => ({
+    code: c.code, name: c.name, vehicle_class: c.vehicle_class, min_passenger_capacity: c.min as number | null, passenger_capacity: c.max,
+    ac_available: c.ac, operating_eligibility: ['motorcycle', 'scooter'].includes(c.vehicle_class) ? 'compliance_pending' : 'eligible', // D-29: two-wheelers need compliance verification before customer use
+    rank_order: c.rank, display_order: i + 1,
+    description: 'Launch category (draft): luggage allowance and amenities are to be confirmed by the business before activation.',
+  })),
+  ...PLACEHOLDER_CATEGORIES,
+];
 
 type OwnerType = 'vehicle' | 'driver' | 'fleet_partner';
 export const DOCUMENT_TYPES: {

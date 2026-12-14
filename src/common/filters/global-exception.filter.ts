@@ -71,6 +71,13 @@ export class GlobalExceptionFilter
         }
       } else if (status === 503) {
         message = 'Service temporarily unavailable';
+        // Payment and refund flows must tell the client WHICH recoverable condition occurred (provider off, provider unreachable, outcome not yet
+        // known) so the app does not retry blindly. Only these two code families pass through, and their text is always our own static message.
+        const body = typeof response === 'object' && response !== null ? (response as Record<string, unknown>) : {};
+        if (typeof body.code === 'string' && /^(PAYMENT|REFUND)_[A-Z_]{3,40}$/.test(body.code) && typeof body.message === 'string') {
+          code = body.code;
+          message = body.message;
+        }
       }
     }
 

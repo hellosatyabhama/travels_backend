@@ -117,10 +117,18 @@ describe('seed data', () => {
     expect(sa).toBe(total);
   });
 
-  it('seeds draft placeholder vehicle categories and sets no admin credentials', async () => {
-    const cats = await ds.query(`SELECT code, status, passenger_capacity FROM vehicle_categories ORDER BY passenger_capacity`);
-    expect(cats.map((c: any) => c.passenger_capacity)).toEqual([4, 6, 7, 8, 10, 12, 16]);
+  it('seeds the seven draft SEATER placeholders plus the nine draft launch categories, none active', async () => {
+    const cats = await ds.query(`SELECT code, status, vehicle_class, min_passenger_capacity min, passenger_capacity max, ac_available ac, large_luggage_capacity + small_luggage_capacity luggage
+                                   FROM vehicle_categories WHERE code ~ '^(SEATER_[0-9]+|BIKE|SCOOTY|HATCHBACK|SEDAN|COMPACT_SUV|SUV|MPV|TRAVELLER|MINI_BUS)$' ORDER BY display_order, code`);
+    expect(cats).toHaveLength(16);
     expect(cats.every((c: any) => c.status === 'draft')).toBe(true);
+    expect(cats.slice(0, 9).map((c: any) => [c.code, c.min, c.max])).toEqual([
+      ['BIKE', 1, 1], ['SCOOTY', 1, 1], ['HATCHBACK', 4, 4], ['SEDAN', 4, 4], ['COMPACT_SUV', 4, 5], ['SUV', 6, 7], ['MPV', 6, 7], ['TRAVELLER', 8, 12], ['MINI_BUS', 13, 16],
+    ]);
+    const elig = await ds.query(`SELECT code, operating_eligibility e FROM vehicle_categories WHERE code ~ '^(BIKE|SCOOTY|HATCHBACK|SEDAN|COMPACT_SUV|SUV|MPV|TRAVELLER|MINI_BUS)$' ORDER BY code`);
+    expect(elig.filter((c: any) => c.e === 'compliance_pending').map((c: any) => c.code)).toEqual(['BIKE', 'SCOOTY']); // D-29
+    expect(cats.slice(0, 2).map((c: any) => [c.vehicle_class, c.ac, c.luggage])).toEqual([['motorcycle', false, 0], ['scooter', false, 0]]); // no car class, no mandatory AC, zero luggage allowed
+    expect(cats.slice(9).map((c: any) => [c.code, c.vehicle_class, c.min, c.max])).toEqual([4, 6, 7, 8, 10, 12, 16].map((n) => [`SEATER_${n}`, 'other', null, n]));
     expect((await ds.query(`SELECT count(*)::int n FROM user_credentials`))[0].n).toBe(0);
     expect((await ds.query(`SELECT count(*)::int n FROM users WHERE account_type = 'staff'`))[0].n).toBeGreaterThanOrEqual(0);
   });

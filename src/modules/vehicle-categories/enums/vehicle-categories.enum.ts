@@ -7,6 +7,8 @@ export const VehicleCategoryVehicleClass = {
   VAN: 'van',
   TEMPO_TRAVELLER: 'tempo_traveller',
   MINI_BUS: 'mini_bus',
+  MOTORCYCLE: 'motorcycle',
+  SCOOTER: 'scooter',
   OTHER: 'other',
 } as const;
 export type VehicleCategoryVehicleClass = (typeof VehicleCategoryVehicleClass)[keyof typeof VehicleCategoryVehicleClass];
@@ -17,3 +19,9 @@ export const VehicleCategoryStatus = {
   INACTIVE: 'inactive',
 } as const;
 export type VehicleCategoryStatus = (typeof VehicleCategoryStatus)[keyof typeof VehicleCategoryStatus];
+
+export const VehicleCategoryOperatingEligibility = {
+  ELIGIBLE: 'eligible',
+  COMPLIANCE_PENDING: 'compliance_pending',
+} as const;
+export type VehicleCategoryOperatingEligibility = (typeof VehicleCategoryOperatingEligibility)[keyof typeof VehicleCategoryOperatingEligibility];

@@ -60,6 +60,9 @@ export class ReconciliationItem {
   @Column({ name: 'notes', type: 'text', nullable: true })
   notes: string | null;
 
+  @Column({ name: 'reason_code', type: 'varchar', length: 60, nullable: true })
+  reasonCode: string | null;
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
 

@@ -155,3 +155,4 @@ erDiagram
 - `file_access_records`: trigger `trg_file_access_records_append_only`
 - `setting_versions`: exclusion `ex_setting_versions_no_overlap`
 - `setting_versions`: trigger `trg_setting_versions_append_only`
+- `stored_files`: trigger `trg_stored_files_guard`

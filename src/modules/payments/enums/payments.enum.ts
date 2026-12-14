@@ -80,3 +80,31 @@ export const PaymentStatusHistoryActorType = {
   PROVIDER: 'provider',
 } as const;
 export type PaymentStatusHistoryActorType = (typeof PaymentStatusHistoryActorType)[keyof typeof PaymentStatusHistoryActorType];
+
+export const PaymentExceptionKind = {
+  LATE_PAYMENT: 'late_payment',
+  BOOKING_NOT_PAYABLE: 'booking_not_payable',
+  EXCESS_PAYMENT: 'excess_payment',
+  DUPLICATE_PAYMENT: 'duplicate_payment',
+  AMOUNT_MISMATCH: 'amount_mismatch',
+  CURRENCY_MISMATCH: 'currency_mismatch',
+  CHANGE_NOT_APPLICABLE: 'change_not_applicable',
+  SETTLEMENT_FAILED: 'settlement_failed',
+  STATUS_CONFLICT: 'status_conflict',
+  REFUND_MISMATCH: 'refund_mismatch',
+} as const;
+export type PaymentExceptionKind = (typeof PaymentExceptionKind)[keyof typeof PaymentExceptionKind];
+
+export const PaymentExceptionStatus = {
+  OPEN: 'open',
+  REFUND_REQUESTED: 'refund_requested',
+  RESOLVED: 'resolved',
+} as const;
+export type PaymentExceptionStatus = (typeof PaymentExceptionStatus)[keyof typeof PaymentExceptionStatus];
+
+export const PaymentExceptionResolution = {
+  REFUNDED: 'refunded',
+  SETTLED: 'settled',
+  ACCEPTED: 'accepted',
+} as const;
+export type PaymentExceptionResolution = (typeof PaymentExceptionResolution)[keyof typeof PaymentExceptionResolution];

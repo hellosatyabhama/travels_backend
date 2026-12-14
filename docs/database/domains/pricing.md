@@ -189,8 +189,10 @@ erDiagram
 - `cancellation_policy_rules`: trigger `trg_cancellation_policy_rules_parent_locked`
 - `policy_versions`: exclusion `ex_policy_versions_no_overlap_published`
 - `policy_versions`: trigger `trg_policy_versions_locked`
+- `promotion_redemptions`: trigger `trg_promotion_redemptions_limits`
 - `rescheduling_policy_rules`: exclusion `ex_rescheduling_policy_rules_no_overlapping_tiers`
 - `rescheduling_policy_rules`: trigger `trg_rescheduling_policy_rules_parent_locked`
+- `tariff_plans`: trigger `trg_tariff_plans_code_immutable`
 - `tariff_rules`: trigger `trg_tariff_rules_parent_locked`
 - `tariff_versions`: exclusion `ex_tariff_versions_no_overlap_published`
 - `tariff_versions`: trigger `trg_tariff_versions_locked`

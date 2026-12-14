@@ -1,6 +1,6 @@
 # Indexing strategy
 
-_Generated counts: 697 indexes (136 unique, 8 spatial GiST)._
+_Generated counts: 714 indexes (142 unique, 8 spatial GiST)._
 
 ## Principles
 
@@ -207,10 +207,10 @@ _Generated counts: 697 indexes (136 unique, 8 spatial GiST)._
 | driver_availability | `pk_driver_availability` | `UNIQUE driver_availability USING btree (id)` |
 | driver_documents | `ix_driver_documents_document_type_id_fk` | `driver_documents USING btree (document_type_id)` |
 | driver_documents | `ix_driver_documents_expiry` | `driver_documents USING btree (expires_on) WHERE ((status = 'approved'::text) AND (expires_on IS NOT NULL))` |
-| driver_documents | `ix_driver_documents_file` | `driver_documents USING btree (file_id)` |
 | driver_documents | `ix_driver_documents_owner_status` | `driver_documents USING btree (driver_id, status)` |
 | driver_documents | `ix_driver_documents_reviewed_by_fk` | `driver_documents USING btree (reviewed_by)` |
 | driver_documents | `pk_driver_documents` | `UNIQUE driver_documents USING btree (id)` |
+| driver_documents | `uq_driver_documents_file` | `UNIQUE driver_documents USING btree (file_id)` |
 | driver_documents | `uq_driver_documents_one_approved_per_type` | `UNIQUE driver_documents USING btree (driver_id, document_type_id) WHERE (status = 'approved'::text)` |
 | driver_earnings | `ix_driver_earnings_commission_version_id_fk` | `driver_earnings USING btree (commission_version_id)` |
 | driver_earnings | `ix_driver_earnings_driver_status` | `driver_earnings USING btree (driver_id, status, earned_at DESC)` |
@@ -278,10 +278,10 @@ _Generated counts: 697 indexes (136 unique, 8 spatial GiST)._
 | fleet_partner_addresses | `uq_fleet_partner_addresses_one_primary_per_type` | `UNIQUE fleet_partner_addresses USING btree (partner_id, address_type) WHERE (is_primary AND (deleted_at IS NULL))` |
 | fleet_partner_documents | `ix_fleet_partner_documents_document_type_id_fk` | `fleet_partner_documents USING btree (document_type_id)` |
 | fleet_partner_documents | `ix_fleet_partner_documents_expiry` | `fleet_partner_documents USING btree (expires_on) WHERE ((status = 'approved'::text) AND (expires_on IS NOT NULL))` |
-| fleet_partner_documents | `ix_fleet_partner_documents_file` | `fleet_partner_documents USING btree (file_id)` |
 | fleet_partner_documents | `ix_fleet_partner_documents_owner_status` | `fleet_partner_documents USING btree (partner_id, status)` |
 | fleet_partner_documents | `ix_fleet_partner_documents_reviewed_by_fk` | `fleet_partner_documents USING btree (reviewed_by)` |
 | fleet_partner_documents | `pk_fleet_partner_documents` | `UNIQUE fleet_partner_documents USING btree (id)` |
+| fleet_partner_documents | `uq_fleet_partner_documents_file` | `UNIQUE fleet_partner_documents USING btree (file_id)` |
 | fleet_partner_documents | `uq_fleet_partner_documents_one_approved_per_type` | `UNIQUE fleet_partner_documents USING btree (partner_id, document_type_id) WHERE (status = 'approved'::text)` |
 | fleet_partner_earnings | `ix_fleet_partner_earnings_commission_version_id_fk` | `fleet_partner_earnings USING btree (commission_version_id)` |
 | fleet_partner_earnings | `ix_fleet_partner_earnings_driver_earning_id_fk` | `fleet_partner_earnings USING btree (driver_earning_id)` |
@@ -338,6 +338,10 @@ _Generated counts: 697 indexes (136 unique, 8 spatial GiST)._
 | legal_documents | `ix_legal_documents_published_by_fk` | `legal_documents USING btree (published_by)` |
 | legal_documents | `pk_legal_documents` | `UNIQUE legal_documents USING btree (id)` |
 | legal_documents | `uq_legal_documents_doc_version` | `UNIQUE legal_documents USING btree (doc_type, language, version)` |
+| licence_vehicle_class_rules | `ex_licence_vehicle_class_rules_one_active_per_pair_period` | `licence_vehicle_class_rules USING gist (scope_key, validity) WHERE (status = 'active'::text)` |
+| licence_vehicle_class_rules | `ix_licence_vehicle_class_rules_approved_by_fk` | `licence_vehicle_class_rules USING btree (approved_by)` |
+| licence_vehicle_class_rules | `ix_licence_vehicle_class_rules_lookup` | `licence_vehicle_class_rules USING btree (licence_class, vehicle_class, status)` |
+| licence_vehicle_class_rules | `pk_licence_vehicle_class_rules` | `UNIQUE licence_vehicle_class_rules USING btree (id)` |
 | mfa_recovery_codes | `ix_mfa_recovery_codes_unused` | `mfa_recovery_codes USING btree (user_mfa_id) WHERE (consumed_at IS NULL)` |
 | mfa_recovery_codes | `pk_mfa_recovery_codes` | `UNIQUE mfa_recovery_codes USING btree (id)` |
 | mfa_recovery_codes | `uq_mfa_recovery_codes_code_hash` | `UNIQUE mfa_recovery_codes USING btree (code_hash)` |
@@ -576,6 +580,7 @@ _Generated counts: 697 indexes (136 unique, 8 spatial GiST)._
 | states | `uq_states_country_name` | `UNIQUE states USING btree (country_id, name)` |
 | stored_files | `ix_stored_files_category_status` | `stored_files USING btree (category, scan_status) WHERE (deleted_at IS NULL)` |
 | stored_files | `ix_stored_files_expiry` | `stored_files USING btree (retention_until) WHERE ((retention_until IS NOT NULL) AND (deleted_at IS NULL))` |
+| stored_files | `ix_stored_files_scan_due` | `stored_files USING btree (scan_next_attempt_at) WHERE ((scan_status = ANY (ARRAY['pending'::text, 'failed'::text])) AND (deleted_at IS NULL))` |
 | stored_files | `ix_stored_files_sha256` | `stored_files USING btree (sha256)` |
 | stored_files | `ix_stored_files_uploader_time` | `stored_files USING btree (uploaded_by, created_at DESC) WHERE (uploaded_by IS NOT NULL)` |
 | stored_files | `pk_stored_files` | `UNIQUE stored_files USING btree (id)` |
@@ -621,6 +626,7 @@ _Generated counts: 697 indexes (136 unique, 8 spatial GiST)._
 | tariff_plans | `ix_tariff_plans_route` | `tariff_plans USING btree (route_id) WHERE (route_id IS NOT NULL)` |
 | tariff_plans | `ix_tariff_plans_service_area_id_fk` | `tariff_plans USING btree (service_area_id)` |
 | tariff_plans | `pk_tariff_plans` | `UNIQUE tariff_plans USING btree (id)` |
+| tariff_plans | `uq_tariff_plans_active_envelope` | `UNIQUE tariff_plans USING btree (service_type_id, COALESCE(service_area_id, '00000000-0000-0000-0000-000000000000'::uuid), COALESCE(vehicle_category_id, '00000000-0000-0000-0000-000000000000'::uuid), COALESCE(route_id, '00000000-0000-0000-0000-000000000000'::uuid), COALESCE(package_id, '00000000-0000-0000-0000-000000000000'::uuid)) WHERE ((status = 'active'::text) AND (deleted_at IS NULL))` |
 | tariff_plans | `uq_tariff_plans_code` | `UNIQUE tariff_plans USING btree (code)` |
 | tariff_rules | `ix_tariff_rules_pricing_component_id_fk` | `tariff_rules USING btree (pricing_component_id)` |
 | tariff_rules | `ix_tariff_rules_version_priority` | `tariff_rules USING btree (tariff_version_id, priority)` |
@@ -688,17 +694,28 @@ _Generated counts: 697 indexes (136 unique, 8 spatial GiST)._
 | vehicle_categories | `uq_vehicle_categories_code` | `UNIQUE vehicle_categories USING btree (code)` |
 | vehicle_category_features | `pk_vehicle_category_features` | `UNIQUE vehicle_category_features USING btree (id)` |
 | vehicle_category_features | `uq_vehicle_category_features_category_feature` | `UNIQUE vehicle_category_features USING btree (vehicle_category_id, feature_code)` |
+| vehicle_document_policies | `ex_vehicle_document_policies_one_active_per_scope_period` | `vehicle_document_policies USING gist (scope_key, validity) WHERE (status = 'active'::text)` |
+| vehicle_document_policies | `ix_vehicle_document_policies_approved_by_fk` | `vehicle_document_policies USING btree (approved_by)` |
+| vehicle_document_policies | `ix_vehicle_document_policies_city_id_fk` | `vehicle_document_policies USING btree (city_id)` |
+| vehicle_document_policies | `ix_vehicle_document_policies_lookup` | `vehicle_document_policies USING btree (document_type_id, status)` |
+| vehicle_document_policies | `ix_vehicle_document_policies_state_id_fk` | `vehicle_document_policies USING btree (state_id)` |
+| vehicle_document_policies | `ix_vehicle_document_policies_vehicle_category_id_fk` | `vehicle_document_policies USING btree (vehicle_category_id)` |
+| vehicle_document_policies | `pk_vehicle_document_policies` | `UNIQUE vehicle_document_policies USING btree (id)` |
 | vehicle_documents | `ix_vehicle_documents_document_type_id_fk` | `vehicle_documents USING btree (document_type_id)` |
 | vehicle_documents | `ix_vehicle_documents_expiry` | `vehicle_documents USING btree (expires_on) WHERE ((status = 'approved'::text) AND (expires_on IS NOT NULL))` |
-| vehicle_documents | `ix_vehicle_documents_file` | `vehicle_documents USING btree (file_id)` |
 | vehicle_documents | `ix_vehicle_documents_owner_status` | `vehicle_documents USING btree (vehicle_id, status)` |
 | vehicle_documents | `ix_vehicle_documents_reviewed_by_fk` | `vehicle_documents USING btree (reviewed_by)` |
 | vehicle_documents | `pk_vehicle_documents` | `UNIQUE vehicle_documents USING btree (id)` |
+| vehicle_documents | `uq_vehicle_documents_file` | `UNIQUE vehicle_documents USING btree (file_id)` |
 | vehicle_documents | `uq_vehicle_documents_one_approved_per_type` | `UNIQUE vehicle_documents USING btree (vehicle_id, document_type_id) WHERE (status = 'approved'::text)` |
 | vehicle_maintenance_records | `ix_vehicle_maintenance_records_created_by_fk` | `vehicle_maintenance_records USING btree (created_by)` |
 | vehicle_maintenance_records | `ix_vehicle_maintenance_records_schedule` | `vehicle_maintenance_records USING btree (scheduled_start) WHERE (status = ANY (ARRAY['scheduled'::text, 'in_progress'::text]))` |
 | vehicle_maintenance_records | `ix_vehicle_maintenance_records_vehicle_status` | `vehicle_maintenance_records USING btree (vehicle_id, status)` |
 | vehicle_maintenance_records | `pk_vehicle_maintenance_records` | `UNIQUE vehicle_maintenance_records USING btree (id)` |
+| vehicle_photos | `ix_vehicle_photos_vehicle_order` | `vehicle_photos USING btree (vehicle_id, "position")` |
+| vehicle_photos | `pk_vehicle_photos` | `UNIQUE vehicle_photos USING btree (id)` |
+| vehicle_photos | `uq_vehicle_photos_file_id` | `UNIQUE vehicle_photos USING btree (file_id)` |
+| vehicle_photos | `uq_vehicle_photos_one_primary_per_vehicle` | `UNIQUE vehicle_photos USING btree (vehicle_id) WHERE is_primary` |
 | vehicle_status_history | `ix_vehicle_status_history_changed_by_fk` | `vehicle_status_history USING btree (changed_by)` |
 | vehicle_status_history | `ix_vehicle_status_history_vehicle_time` | `vehicle_status_history USING btree (vehicle_id, occurred_at DESC)` |
 | vehicle_status_history | `pk_vehicle_status_history` | `UNIQUE vehicle_status_history USING btree (id)` |

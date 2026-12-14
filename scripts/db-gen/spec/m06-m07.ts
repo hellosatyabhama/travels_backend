@@ -62,7 +62,9 @@ export const m06: MigrationSpec = {
         'category: vehicle_category_id | vehicle_category_id IS NOT NULL',
         'route: route_id | route_id IS NOT NULL',
         'package: package_id | package_id IS NOT NULL',
+        `u:active_envelope: service_type_id, COALESCE(service_area_id, ${NIL}), COALESCE(vehicle_category_id, ${NIL}), COALESCE(route_id, ${NIL}), COALESCE(package_id, ${NIL}) | status = 'active' AND deleted_at IS NULL`,
       ],
+      sql: [`CREATE TRIGGER trg_tariff_plans_code_immutable BEFORE UPDATE ON tariff_plans FOR EACH ROW EXECUTE FUNCTION fn_forbid_column_change('code')`],
     },
     {
       name: 'tariff_versions', module: 'tariffs', kind: 'configuration', std: 'cu',
@@ -211,6 +213,29 @@ export const m06: MigrationSpec = {
         'redeemed_at timestamptz null',
       ],
       ix: ['promotion_status: promotion_id, status', 'user_promotion: user_id, promotion_id | status <> \'released\''],
+      sql: [
+        `CREATE FUNCTION fn_check_promotion_redemption() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
+DECLARE
+  p promotions%ROWTYPE; v_total integer; v_user integer;
+BEGIN
+  IF NEW.status = 'released' THEN RETURN NEW; END IF;
+  SELECT * INTO p FROM promotions WHERE id = NEW.promotion_id FOR UPDATE;
+  IF p.status IS DISTINCT FROM 'active' OR p.deleted_at IS NOT NULL OR now() < p.valid_from OR now() >= p.valid_until THEN
+    RAISE EXCEPTION 'promotion % is not currently redeemable', NEW.promotion_id USING ERRCODE = 'integrity_constraint_violation';
+  END IF;
+  SELECT count(*)::int, (count(*) FILTER (WHERE user_id = NEW.user_id))::int INTO v_total, v_user
+    FROM promotion_redemptions WHERE promotion_id = NEW.promotion_id AND status IN ('reserved', 'redeemed');
+  IF p.total_redemption_limit IS NOT NULL AND v_total >= p.total_redemption_limit THEN
+    RAISE EXCEPTION 'promotion % has reached its usage limit', NEW.promotion_id USING ERRCODE = 'SB005';
+  END IF;
+  IF p.per_user_limit IS NOT NULL AND v_user >= p.per_user_limit THEN
+    RAISE EXCEPTION 'promotion % has reached its per-customer limit', NEW.promotion_id USING ERRCODE = 'SB006';
+  END IF;
+  RETURN NEW;
+END
+$$`,
+        `CREATE TRIGGER trg_promotion_redemptions_limits BEFORE INSERT ON promotion_redemptions FOR EACH ROW EXECUTE FUNCTION fn_check_promotion_redemption()`,
+      ],
     },
     {
       name: 'policy_definitions', module: 'policies', kind: 'configuration',
@@ -405,6 +430,30 @@ export const m07: MigrationSpec = {
       sql: [
         `CREATE TRIGGER trg_quotes_immutable BEFORE UPDATE ON quotes FOR EACH ROW EXECUTE FUNCTION fn_forbid_column_change('user_id','service_type_id','service_area_id','vehicle_category_id','package_id','route_id','guarantee_type','pickup_at','estimated_end_at','passenger_count','tariff_version_id','cancellation_policy_version_id','rescheduling_policy_version_id','promotion_id','currency','subtotal_minor','discount_minor','tax_minor','total_minor','amount_due_now_minor','expires_at','price_hash','pricing_snapshot')`,
         `CREATE TRIGGER trg_quotes_no_delete BEFORE DELETE ON quotes FOR EACH ROW EXECUTE FUNCTION fn_forbid_mutation()`,
+        `CREATE FUNCTION fn_check_quote_offerable() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
+DECLARE
+  v_cat_status text; v_cat_elig text; v_area_status text; v_type_status text; v_tariff_status text;
+BEGIN
+  SELECT status, operating_eligibility INTO v_cat_status, v_cat_elig FROM vehicle_categories WHERE id = NEW.vehicle_category_id AND deleted_at IS NULL;
+  IF v_cat_status IS DISTINCT FROM 'active' OR v_cat_elig IS DISTINCT FROM 'eligible' THEN
+    RAISE EXCEPTION 'vehicle category % cannot be quoted (status %, operating eligibility %)', NEW.vehicle_category_id, v_cat_status, v_cat_elig USING ERRCODE = 'integrity_constraint_violation';
+  END IF;
+  SELECT status INTO v_area_status FROM service_areas WHERE id = NEW.service_area_id AND deleted_at IS NULL;
+  IF v_area_status IS DISTINCT FROM 'active' THEN
+    RAISE EXCEPTION 'service area % cannot be quoted (status %)', NEW.service_area_id, v_area_status USING ERRCODE = 'integrity_constraint_violation';
+  END IF;
+  SELECT status INTO v_type_status FROM service_types WHERE id = NEW.service_type_id;
+  IF v_type_status IS DISTINCT FROM 'active' THEN
+    RAISE EXCEPTION 'service type % cannot be quoted (status %)', NEW.service_type_id, v_type_status USING ERRCODE = 'integrity_constraint_violation';
+  END IF;
+  SELECT status INTO v_tariff_status FROM tariff_versions WHERE id = NEW.tariff_version_id;
+  IF v_tariff_status IS DISTINCT FROM 'published' THEN
+    RAISE EXCEPTION 'tariff version % cannot be quoted (status %)', NEW.tariff_version_id, v_tariff_status USING ERRCODE = 'integrity_constraint_violation';
+  END IF;
+  RETURN NEW;
+END
+$$`,
+        `CREATE TRIGGER trg_quotes_offerable BEFORE INSERT ON quotes FOR EACH ROW EXECUTE FUNCTION fn_check_quote_offerable()`,
       ],
     },
     {

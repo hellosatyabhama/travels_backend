@@ -91,9 +91,9 @@ export async function seedReferenceData(ds: DataSource): Promise<SeedReport> {
 
     for (const v of VEHICLE_CATEGORIES) {
       await m.query(
-        `INSERT INTO vehicle_categories (code, name, vehicle_class, passenger_capacity, rank_order, display_order, description, status)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,'draft') ON CONFLICT (code) DO NOTHING`,
-        [v.code, v.name, v.vehicle_class, v.passenger_capacity, v.rank_order, v.display_order, v.description],
+        `INSERT INTO vehicle_categories (code, name, vehicle_class, min_passenger_capacity, passenger_capacity, ac_available, rank_order, display_order, description, operating_eligibility, status)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'draft') ON CONFLICT (code) DO NOTHING`,
+        [v.code, v.name, v.vehicle_class, v.min_passenger_capacity, v.passenger_capacity, v.ac_available, v.rank_order, v.display_order, v.description, v.operating_eligibility],
       );
       report.vehicleCategories++;
     }

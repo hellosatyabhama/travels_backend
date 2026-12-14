@@ -8,9 +8,9 @@
 |---|---|---|
 | Roles | 9 | SUPER_ADMIN, ADMIN, OPERATIONS, DISPATCHER, FINANCE, SUPPORT (staff); CUSTOMER; DRIVER; FLEET_PARTNER (partner scope). Each role has an `account_type`, which a trigger uses to stop staff roles reaching public accounts |
 | Permissions | 108 | `resource:action`, for example `refunds:approve` |
-| Role–permission links | 315 | SUPER_ADMIN holds every permission. ADMIN lacks `roles:manage`, `users:assign_roles` and `payouts:approve` |
+| Role–permission links | 317 | SUPER_ADMIN holds every permission. ADMIN lacks `roles:manage`, `users:assign_roles` and `payouts:approve` |
 | Service types | 5 | local hourly, airport transfer, outstation one-way, round trip, multi-day |
-| Vehicle categories | 7 | 4, 6, 7, 8, 10, 12, 16 seats, all `draft` placeholders |
+| Vehicle categories | 16 | 9 launch categories (BIKE, SCOOTY, HATCHBACK, SEDAN, COMPACT_SUV, SUV, MPV, TRAVELLER, MINI_BUS; 1-16 passengers, driver or rider excluded) plus 7 `SEATER_*` placeholders (4, 6, 7, 8, 10, 12, 16 seats); all `draft` |
 | Document types | 11 | vehicle, driver and partner documents with expiry and assignment-blocking flags |
 | Support categories | 12 | |
 | Pricing components | 16 | base fare, distance, hourly, extra km/hour, allowances, tolls, parking, permits, surcharge, platform fee, tax, discount, adjustment |

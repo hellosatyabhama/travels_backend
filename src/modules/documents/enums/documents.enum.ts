@@ -32,6 +32,33 @@ export const FleetPartnerDocumentStatus = {
 } as const;
 export type FleetPartnerDocumentStatus = (typeof FleetPartnerDocumentStatus)[keyof typeof FleetPartnerDocumentStatus];
 
+export const VehicleDocumentPolicyVehicleClass = {
+  HATCHBACK: 'hatchback',
+  SEDAN: 'sedan',
+  SUV: 'suv',
+  MPV: 'mpv',
+  VAN: 'van',
+  TEMPO_TRAVELLER: 'tempo_traveller',
+  MINI_BUS: 'mini_bus',
+  MOTORCYCLE: 'motorcycle',
+  SCOOTER: 'scooter',
+  OTHER: 'other',
+} as const;
+export type VehicleDocumentPolicyVehicleClass = (typeof VehicleDocumentPolicyVehicleClass)[keyof typeof VehicleDocumentPolicyVehicleClass];
+
+export const VehicleDocumentPolicyRequirement = {
+  REQUIRED: 'required',
+  OPTIONAL: 'optional',
+} as const;
+export type VehicleDocumentPolicyRequirement = (typeof VehicleDocumentPolicyRequirement)[keyof typeof VehicleDocumentPolicyRequirement];
+
+export const VehicleDocumentPolicyStatus = {
+  DRAFT: 'draft',
+  ACTIVE: 'active',
+  RETIRED: 'retired',
+} as const;
+export type VehicleDocumentPolicyStatus = (typeof VehicleDocumentPolicyStatus)[keyof typeof VehicleDocumentPolicyStatus];
+
 export const DriverDocumentStatus = {
   UPLOADED: 'uploaded',
   UNDER_REVIEW: 'under_review',

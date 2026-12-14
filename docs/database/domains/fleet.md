@@ -1,6 +1,6 @@
 # Fleet, drivers and vehicles
 
-_Generated: 16 tables. See the [data dictionary](../data-dictionary.md) for every column._
+_Generated: 19 tables. See the [data dictionary](../data-dictionary.md) for every column._
 
 ## ERD
 
@@ -125,6 +125,26 @@ erDiagram
     varchar contact_name
     citext contact_email
   }
+  licence_vehicle_class_rules {
+    uuid id
+    varchar licence_class
+    text vehicle_class
+    date effective_from
+    date effective_until
+    text status
+    varchar source_reference
+    uuid approved_by
+  }
+  vehicle_document_policies {
+    uuid id
+    uuid document_type_id
+    text vehicle_class
+    uuid vehicle_category_id
+    uuid state_id
+    uuid city_id
+    text requirement
+    date effective_from
+  }
   vehicle_documents {
     uuid id
     uuid vehicle_id
@@ -144,6 +164,15 @@ erDiagram
     timestamptz scheduled_end
     timestamptz completed_at
     numeric odometer_km
+  }
+  vehicle_photos {
+    uuid id
+    uuid vehicle_id
+    uuid file_id
+    int2 position
+    bool is_primary
+    timestamptz created_at
+    timestamptz updated_at
   }
   vehicle_status_history {
     uuid id
@@ -182,9 +211,11 @@ erDiagram
   document_types ||--o{ fleet_partner_documents : "document_type_id"
   fleet_partners ||--o{ fleet_partner_documents : "partner_id"
   fleet_partners ||--o{ fleet_partner_users : "partner_id"
+  document_types ||--o{ vehicle_document_policies : "document_type_id"
   document_types ||--o{ vehicle_documents : "document_type_id"
   vehicles ||--o{ vehicle_documents : "vehicle_id"
   vehicles ||--o{ vehicle_maintenance_records : "vehicle_id"
+  vehicles ||--o{ vehicle_photos : "vehicle_id"
   vehicles ||--o{ vehicle_status_history : "vehicle_id"
   fleet_partners ||--o{ vehicles : "fleet_partner_id"
 ```
@@ -205,8 +236,11 @@ erDiagram
 | `fleet_partner_documents` | master | Partner KYC / business documents. |
 | `fleet_partner_users` | association | Membership of platform users in a fleet partner organisation. |
 | `fleet_partners` | master | Fleet operators (individual or business). Self-service portal is a future phase. |
+| `licence_vehicle_class_rules` | configuration | Approved driving-licence class to vehicle class compatibility rules (Phase 11.18, D-30). No official mapping is seeded; no rule means incompatible. |
+| `vehicle_document_policies` | configuration | Vehicle document requirement policies (Phase 11.10, D-31). Override document_types.is_required per scope; most specific active policy wins. No statutory content is seeded. |
 | `vehicle_documents` | master | Vehicle compliance documents (registration, insurance, fitness, permit). |
 | `vehicle_maintenance_records` | transactional | Maintenance work; scheduled windows are mirrored as availability_blocks (kind=maintenance). |
+| `vehicle_photos` | association | Vehicle photo gallery (Phase 11.9). AUTHORITATIVE primary-photo state: vehicles.primary_photo_file_id is a mirror written only by the sync trigger. |
 | `vehicle_status_history` | historical | Append-only vehicle status transitions. |
 | `vehicles` | master | Concrete vehicles. Document validity is derived from approved vehicle_documents. |
 
@@ -224,9 +258,15 @@ erDiagram
 - `fleet_partner_documents` references `users`
 - `fleet_partner_users` references `users`
 - `fleet_partners` references `users`
+- `licence_vehicle_class_rules` references `users`
+- `vehicle_document_policies` references `cities`
+- `vehicle_document_policies` references `states`
+- `vehicle_document_policies` references `users`
+- `vehicle_document_policies` references `vehicle_categories`
 - `vehicle_documents` references `stored_files`
 - `vehicle_documents` references `users`
 - `vehicle_maintenance_records` references `users`
+- `vehicle_photos` references `stored_files`
 - `vehicle_status_history` references `users`
 - `vehicles` references `service_areas`
 - `vehicles` references `stored_files`
@@ -237,8 +277,17 @@ erDiagram
 - `availability_blocks`: exclusion `ex_availability_blocks_no_overlap`
 - `document_verifications`: trigger `trg_document_verifications_append_only`
 - `driver_availability`: exclusion `ex_driver_availability_one_window_per_day`
+- `driver_documents`: trigger `trg_driver_documents_file_guard`
 - `driver_status_history`: trigger `trg_driver_status_history_append_only`
 - `driver_vehicle_assignments`: exclusion `ex_driver_vehicle_assignments_driver_no_overlap`
 - `driver_vehicle_assignments`: exclusion `ex_driver_vehicle_assignments_vehicle_no_overlap`
+- `driver_vehicle_assignments`: trigger `trg_driver_vehicle_assignments_default_vehicle`
+- `driver_vehicle_assignments`: trigger `trg_driver_vehicle_assignments_guard`
+- `fleet_partner_documents`: trigger `trg_fleet_partner_documents_file_guard`
 - `fleet_partner_users`: trigger `trg_fleet_partner_users_check`
+- `licence_vehicle_class_rules`: exclusion `ex_licence_vehicle_class_rules_one_active_per_pair_period`
+- `vehicle_document_policies`: exclusion `ex_vehicle_document_policies_one_active_per_scope_period`
+- `vehicle_documents`: trigger `trg_vehicle_documents_file_guard`
+- `vehicle_photos`: trigger `trg_vehicle_photos_guard`
+- `vehicle_photos`: trigger `trg_vehicle_photos_sync_primary`
 - `vehicle_status_history`: trigger `trg_vehicle_status_history_append_only`

@@ -24,8 +24,21 @@ export const m02: MigrationSpec = {
         'retention_until timestamptz null',
         'expires_at timestamptz null',
         "metadata jsonb d='{}'::jsonb",
+        // Phase 11.2 (forward migration DocumentEngine): scan evidence bound to the exact bytes that were scanned.
+        'scan_engine varchar(60) null',
+        'scan_engine_version varchar(120) null',
+        'scanned_at timestamptz null',
+        'scanned_sha256 sha256 null',
+        'scan_attempts int nn d=0',
+        'scan_next_attempt_at timestamptz null',
+        'scan_lease_until timestamptz null',
+        'scan_failure_code varchar(60) null',
       ],
       ck: [
+        `scan_clean_bound: scan_status <> 'clean' OR (scanned_at IS NOT NULL AND scanned_sha256 = sha256 AND scan_engine IS NOT NULL)`,
+        `scan_infected_recorded: scan_status <> 'infected' OR (scanned_at IS NOT NULL AND scanned_sha256 = sha256)`,
+        `verified_requires_clean_scan: verification_status <> 'verified' OR scan_status = 'clean'`,
+        `documents_never_skip_scan: category NOT IN ('vehicle_document','driver_document','partner_document') OR scan_status <> 'skipped'`,
         `storage_key_relative: storage_key !~ '(^/|\\.\\.|^[A-Za-z]:)'`,
         `mime_format: mime_type ~ '^[a-z0-9.+-]+/[a-z0-9.+-]+$'`,
       ],
@@ -34,7 +47,30 @@ export const m02: MigrationSpec = {
         'sha256: sha256',
         'uploader_time: uploaded_by, created_at DESC | uploaded_by IS NOT NULL',
         'category_status: category, scan_status | deleted_at IS NULL',
+        "scan_due: scan_next_attempt_at | scan_status IN ('pending','failed') AND deleted_at IS NULL",
         'expiry: retention_until | retention_until IS NOT NULL AND deleted_at IS NULL',
+      ],
+      // Phase 11.2: file identity is immutable and scan verdicts are final (this migration is frozen; see DocumentEngine).
+      sql: [
+        `CREATE FUNCTION fn_stored_files_guard() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
+BEGIN
+  IF NEW.storage_provider IS DISTINCT FROM OLD.storage_provider OR NEW.storage_key IS DISTINCT FROM OLD.storage_key
+     OR NEW.sha256 IS DISTINCT FROM OLD.sha256 OR NEW.size_bytes IS DISTINCT FROM OLD.size_bytes
+     OR NEW.mime_type IS DISTINCT FROM OLD.mime_type OR NEW.category IS DISTINCT FROM OLD.category THEN
+    RAISE EXCEPTION 'stored file identity (location, hash, size, type, category) is immutable' USING ERRCODE = 'check_violation';
+  END IF;
+  IF OLD.uploaded_by IS NOT NULL AND NEW.uploaded_by IS DISTINCT FROM OLD.uploaded_by AND NEW.uploaded_by IS NOT NULL THEN
+    RAISE EXCEPTION 'stored file uploader is immutable' USING ERRCODE = 'check_violation';
+  END IF;
+  IF OLD.scan_status IN ('clean','infected','skipped') AND (
+       NEW.scan_status IS DISTINCT FROM OLD.scan_status OR NEW.scanned_sha256 IS DISTINCT FROM OLD.scanned_sha256
+       OR NEW.scanned_at IS DISTINCT FROM OLD.scanned_at OR NEW.scan_engine IS DISTINCT FROM OLD.scan_engine) THEN
+    RAISE EXCEPTION 'a % scan verdict is final; a changed file needs a new file record and a new scan', OLD.scan_status USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END 
+$$`,
+        'CREATE TRIGGER trg_stored_files_guard BEFORE UPDATE ON stored_files FOR EACH ROW EXECUTE FUNCTION fn_stored_files_guard()',
       ],
     },
     {
@@ -257,6 +293,24 @@ export const m04: MigrationSpec = {
         `code_format: code ~ '^[A-Z0-9_]+$'`,
       ],
       ix: ['gist:boundary: boundary', 'city_status: city_id, status | deleted_at IS NULL'],
+      sql: [
+        `CREATE FUNCTION fn_check_service_area_overlap() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
+BEGIN
+  IF NEW.status = 'active' AND NEW.deleted_at IS NULL THEN
+    PERFORM pg_advisory_xact_lock(hashtext('service_area_activation'));
+    IF EXISTS (
+      SELECT 1 FROM service_areas o
+       WHERE o.id <> NEW.id AND o.status = 'active' AND o.deleted_at IS NULL
+         AND o.boundary && NEW.boundary AND ST_Relate(o.boundary, NEW.boundary, 'T********')
+    ) THEN
+      RAISE EXCEPTION 'service area % overlaps another active service area', NEW.code USING ERRCODE = 'exclusion_violation';
+    END IF;
+  END IF;
+  RETURN NEW;
+END
+$$`,
+        `CREATE TRIGGER trg_service_areas_no_overlap BEFORE INSERT OR UPDATE OF boundary, status, deleted_at ON service_areas FOR EACH ROW EXECUTE FUNCTION fn_check_service_area_overlap()`,
+      ],
     },
     {
       name: 'places', module: 'places', kind: 'master', std: 'cud',
@@ -293,6 +347,7 @@ export const m04: MigrationSpec = {
         "status text in=active|inactive d='active'",
       ],
       ck: [`code_format: code ~ '^[A-Z0-9_]+$'`],
+      sql: [`CREATE TRIGGER trg_service_types_code_immutable BEFORE UPDATE ON service_types FOR EACH ROW EXECUTE FUNCTION fn_forbid_column_change('code')`],
     },
     {
       name: 'routes', module: 'routes', kind: 'master', std: 'cud',
@@ -333,23 +388,26 @@ export const m04: MigrationSpec = {
     },
     {
       name: 'vehicle_categories', module: 'vehicle-categories', kind: 'master', std: 'cud',
-      desc: 'Configurable vehicle categories (4-16 passengers). Carries no pricing.',
+      desc: 'Configurable vehicle categories (1-16 passengers, driver or rider excluded). Carries no pricing.',
       cols: [
         'code varchar(40) uq',
         'name varchar(100)',
-        'vehicle_class text in=hatchback|sedan|suv|mpv|van|tempo_traveller|mini_bus|other',
+        'vehicle_class text in=hatchback|sedan|suv|mpv|van|tempo_traveller|mini_bus|motorcycle|scooter|other',
         'passenger_capacity smallint',
+        'min_passenger_capacity smallint null',
         'large_luggage_capacity smallint nn d=0',
         'small_luggage_capacity smallint nn d=0',
         'ac_available boolean d=true',
         'rank_order smallint nn d=0',
         'display_order smallint nn d=0',
         "status text in=draft|active|inactive d='draft'",
+        "operating_eligibility text in=eligible|compliance_pending d='eligible'",
         'description text null',
         'image_file_id uuid null fk=stored_files:setnull',
       ],
       ck: [
-        'capacity_range: passenger_capacity BETWEEN 4 AND 16',
+        'capacity_range: passenger_capacity BETWEEN 1 AND 16',
+        'min_capacity_range: min_passenger_capacity IS NULL OR (min_passenger_capacity >= 1 AND min_passenger_capacity <= passenger_capacity)',
         `code_format: code ~ '^[A-Z0-9_]+$'`,
       ],
       ix: ['status_order: status, display_order | deleted_at IS NULL', 'capacity: passenger_capacity'],
@@ -388,6 +446,7 @@ export const m04: MigrationSpec = {
         'included_positive: (included_hours IS NULL OR included_hours > 0) AND (included_km IS NULL OR included_km > 0) AND (included_days IS NULL OR included_days > 0)',
       ],
       ix: ['area_category_status: service_area_id, vehicle_category_id, status | deleted_at IS NULL'],
+      sql: [`CREATE TRIGGER trg_travel_packages_code_immutable BEFORE UPDATE ON travel_packages FOR EACH ROW EXECUTE FUNCTION fn_forbid_column_change('code')`],
     },
     {
       name: 'package_routes', module: 'packages', kind: 'association', noId: true, std: 'c',

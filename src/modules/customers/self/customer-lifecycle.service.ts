@@ -38,17 +38,19 @@ export class CustomerLifecycleService {
    *   refunds.status  in flight:    requested | approved | processing     (terminal: rejected | succeeded | failed)
    *   payment_status  refund owed:  refund_pending                        (settled: paid | partially_refunded | refunded)
    *   unpaid balance: a COMPLETED or NO_SHOW trip that is unpaid | partially_paid
-   * Bookings are never cancelled on the customer's behalf. The pending_payment rule is revisited in Phase 13.
+   *   pending changes: a reschedule still quoted | pending_payment | pending_approval | approved (Phase 13)
+   * Bookings are never cancelled on the customer's behalf. Phase 13 keeps pending_payment as a blocker: such a booking lapses on its own when its hold expires.
    */
   async blockers(m: EntityManager | DataSource, customerId: string): Promise<string[]> {
     const r = (await m.query(
       `SELECT
          EXISTS (SELECT 1 FROM bookings WHERE customer_id = $1 AND booking_status IN ('draft','awaiting_confirmation','confirmed')) AS active_bookings,
          EXISTS (SELECT 1 FROM bookings WHERE customer_id = $1 AND booking_status = 'pending_payment') AS awaiting_payment,
+         EXISTS (SELECT 1 FROM booking_change_requests cr JOIN bookings b ON b.id = cr.booking_id WHERE b.customer_id = $1 AND cr.status IN ('quoted','pending_payment','pending_approval','approved')) AS pending_changes,
          EXISTS (SELECT 1 FROM refunds rf JOIN bookings b ON b.id = rf.booking_id WHERE b.customer_id = $1 AND rf.status IN ('requested','approved','processing'))
            OR EXISTS (SELECT 1 FROM bookings WHERE customer_id = $1 AND payment_status = 'refund_pending') AS pending_refunds,
          EXISTS (SELECT 1 FROM bookings WHERE customer_id = $1 AND booking_status IN ('completed','no_show') AND payment_status IN ('unpaid','partially_paid')) AS outstanding_balance`, [customerId]))[0];
-    return [r.active_bookings && 'active bookings', r.awaiting_payment && 'bookings awaiting payment', r.pending_refunds && 'refunds in progress', r.outstanding_balance && 'an outstanding balance'].filter(Boolean) as string[];
+    return [r.active_bookings && 'active bookings', r.awaiting_payment && 'bookings awaiting payment', r.pending_changes && 'booking changes in progress', r.pending_refunds && 'refunds in progress', r.outstanding_balance && 'an outstanding balance'].filter(Boolean) as string[];
   }
 
   async deactivate(p: AuthPrincipal, reason: string | undefined, ctx: ClientContext): Promise<DeactivationResultDto> {

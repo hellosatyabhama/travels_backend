@@ -377,7 +377,10 @@ $$`,
   `CREATE FUNCTION fn_check_payment_allocation() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 DECLARE
   t payment_transactions%ROWTYPE;
+  v_order_booking uuid;
   v_booking_currency char(3);
+  v_booking_total bigint;
+  v_other bigint;
 BEGIN
   SELECT * INTO t FROM payment_transactions WHERE id = NEW.payment_transaction_id FOR UPDATE;
   IF t.direction <> 'inbound' OR t.transaction_type <> 'capture' OR t.status <> 'succeeded' THEN
@@ -386,9 +389,19 @@ BEGIN
   IF NEW.amount_minor > t.amount_minor THEN
     RAISE EXCEPTION 'allocation % exceeds transaction amount %', NEW.amount_minor, t.amount_minor USING ERRCODE = 'integrity_constraint_violation';
   END IF;
-  SELECT currency INTO v_booking_currency FROM bookings WHERE id = NEW.booking_id;
+  SELECT booking_id INTO v_order_booking FROM payment_orders WHERE id = t.payment_order_id;
+  IF v_order_booking IS DISTINCT FROM NEW.booking_id THEN
+    RAISE EXCEPTION 'allocation booking % differs from the booking of the payment order', NEW.booking_id USING ERRCODE = 'integrity_constraint_violation';
+  END IF;
+  SELECT currency, total_minor INTO v_booking_currency, v_booking_total FROM bookings WHERE id = NEW.booking_id FOR UPDATE;
   IF v_booking_currency <> t.currency THEN
     RAISE EXCEPTION 'currency mismatch: booking % vs transaction %', v_booking_currency, t.currency USING ERRCODE = 'integrity_constraint_violation';
+  END IF;
+  IF NEW.allocation_type IN ('advance', 'balance', 'full') THEN
+    SELECT COALESCE(SUM(amount_minor), 0) INTO v_other FROM payment_allocations WHERE booking_id = NEW.booking_id AND allocation_type IN ('advance', 'balance', 'full') AND id <> NEW.id;
+    IF v_other + NEW.amount_minor > v_booking_total THEN
+      RAISE EXCEPTION 'allocations % would exceed the booking total %', v_other + NEW.amount_minor, v_booking_total USING ERRCODE = 'integrity_constraint_violation';
+    END IF;
   END IF;
   RETURN NEW;
 END
@@ -400,6 +413,7 @@ $$`,
 DECLARE
   t payment_transactions%ROWTYPE;
   v_other bigint;
+  v_order_booking uuid;
 BEGIN
   IF NEW.status IN ('rejected', 'failed') THEN
     RETURN NEW;
@@ -411,13 +425,14 @@ BEGIN
   IF NEW.currency <> t.currency THEN
     RAISE EXCEPTION 'refund currency % differs from captured currency %', NEW.currency, t.currency USING ERRCODE = 'integrity_constraint_violation';
   END IF;
+  SELECT booking_id INTO v_order_booking FROM payment_orders WHERE id = t.payment_order_id;
+  IF v_order_booking IS DISTINCT FROM NEW.booking_id THEN
+    RAISE EXCEPTION 'refund booking % differs from the booking of the payment', NEW.booking_id USING ERRCODE = 'integrity_constraint_violation';
+  END IF;
   SELECT COALESCE(SUM(amount_minor), 0) INTO v_other FROM refunds
-   WHERE payment_transaction_id = NEW.payment_transaction_id
-     AND status NOT IN ('rejected', 'failed')
-     AND id <> NEW.id;
+   WHERE payment_transaction_id = NEW.payment_transaction_id AND status NOT IN ('rejected', 'failed') AND id <> NEW.id;
   IF v_other + NEW.amount_minor > t.amount_minor THEN
-    RAISE EXCEPTION 'refund total % would exceed captured amount %', v_other + NEW.amount_minor, t.amount_minor
-      USING ERRCODE = 'integrity_constraint_violation';
+    RAISE EXCEPTION 'refund total % would exceed captured amount %', v_other + NEW.amount_minor, t.amount_minor USING ERRCODE = 'integrity_constraint_violation';
   END IF;
   RETURN NEW;
 END
@@ -498,36 +513,88 @@ $$`,
   `CREATE FUNCTION fn_check_assignment_eligibility() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 DECLARE
   v_trip_end date := (NEW.ends_at AT TIME ZONE 'Asia/Kolkata')::date;
-  v_driver_eligible text;
-  v_vehicle_status text;
-  v_missing text;
+  v_today date := (now() AT TIME ZONE 'Asia/Kolkata')::date;
+  v_cat uuid;
+  v_cat_status text;
+  v_partner uuid;
+  v_found boolean;
+  v_driver_partner uuid;
+  v_booking_status text;
+  v_b text[];
+  v_gaps text[];
 BEGIN
   IF NEW.status NOT IN ('offered', 'accepted') THEN
     RETURN NEW;
   END IF;
-  SELECT eligibility_status INTO v_driver_eligible FROM driver_profiles WHERE id = NEW.driver_id;
-  IF v_driver_eligible IS DISTINCT FROM 'eligible' THEN
-    RAISE EXCEPTION 'driver % is not operationally eligible', NEW.driver_id USING ERRCODE = 'integrity_constraint_violation';
+  -- an existing live commitment that is merely re-saved is not a new assignment
+  IF TG_OP = 'UPDATE' AND OLD.status = NEW.status AND OLD.driver_id = NEW.driver_id AND OLD.vehicle_id = NEW.vehicle_id THEN
+    RETURN NEW;
   END IF;
-  SELECT status INTO v_vehicle_status FROM vehicles WHERE id = NEW.vehicle_id;
-  IF v_vehicle_status IS DISTINCT FROM 'active' THEN
-    RAISE EXCEPTION 'vehicle % is not active (status %)', NEW.vehicle_id, v_vehicle_status USING ERRCODE = 'integrity_constraint_violation';
+  -- LOCK ORDER (same as the application): category -> partner -> vehicle -> vehicle documents -> driver -> driver documents -> booking
+  SELECT vehicle_category_id, fleet_partner_id, true INTO v_cat, v_partner, v_found FROM vehicles WHERE id = NEW.vehicle_id;
+  IF v_found IS NOT TRUE THEN
+    RAISE EXCEPTION 'vehicle % is not active (status %)', NEW.vehicle_id, NULL USING ERRCODE = 'integrity_constraint_violation';
   END IF;
-  SELECT dt.code INTO v_missing FROM document_types dt
-   WHERE dt.status = 'active' AND dt.is_required AND dt.blocks_assignment_when_expired AND dt.owner_type = 'vehicle'
-     AND NOT EXISTS (SELECT 1 FROM vehicle_documents vd WHERE vd.vehicle_id = NEW.vehicle_id AND vd.document_type_id = dt.id
-                      AND vd.status = 'approved' AND (vd.expires_on IS NULL OR vd.expires_on >= v_trip_end))
-   LIMIT 1;
-  IF v_missing IS NOT NULL THEN
-    RAISE EXCEPTION 'vehicle % lacks a valid approved document: %', NEW.vehicle_id, v_missing USING ERRCODE = 'integrity_constraint_violation';
+  SELECT status INTO v_cat_status FROM vehicle_categories WHERE id = v_cat FOR SHARE;
+  IF v_partner IS NOT NULL THEN
+    PERFORM 1 FROM fleet_partners WHERE id = v_partner FOR SHARE;
   END IF;
-  SELECT dt.code INTO v_missing FROM document_types dt
-   WHERE dt.status = 'active' AND dt.is_required AND dt.blocks_assignment_when_expired AND dt.owner_type = 'driver'
-     AND NOT EXISTS (SELECT 1 FROM driver_documents dd WHERE dd.driver_id = NEW.driver_id AND dd.document_type_id = dt.id
-                      AND dd.status = 'approved' AND (dd.expires_on IS NULL OR dd.expires_on >= v_trip_end))
-   LIMIT 1;
-  IF v_missing IS NOT NULL THEN
-    RAISE EXCEPTION 'driver % lacks a valid approved document: %', NEW.driver_id, v_missing USING ERRCODE = 'integrity_constraint_violation';
+  PERFORM 1 FROM vehicles WHERE id = NEW.vehicle_id AND vehicle_category_id = v_cat AND fleet_partner_id IS NOT DISTINCT FROM v_partner FOR SHARE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'vehicle % changed while it was being assigned; retry', NEW.vehicle_id USING ERRCODE = 'serialization_failure';
+  END IF;
+  PERFORM 1 FROM vehicle_documents WHERE vehicle_id = NEW.vehicle_id AND status = 'approved' FOR SHARE;
+  SELECT fleet_partner_id INTO v_driver_partner FROM driver_profiles WHERE id = NEW.driver_id FOR SHARE;
+  PERFORM 1 FROM driver_documents WHERE driver_id = NEW.driver_id AND status = 'approved' FOR SHARE;
+  SELECT booking_status INTO v_booking_status FROM bookings WHERE id = NEW.booking_id FOR SHARE;
+  -- checks (statements below see every concurrent decision that committed while the locks above were awaited)
+  v_b := fn_assignment_pair_blockers(NEW.driver_id, NEW.vehicle_id, v_trip_end, v_today);
+  IF v_b && ARRAY['DRIVER_NOT_FOUND', 'ACCOUNT_NOT_ACTIVE', 'DRIVER_NOT_APPROVED', 'LICENCE_MISSING', 'LICENCE_EXPIRED'] THEN
+    RAISE EXCEPTION 'driver % is not operationally eligible: %', NEW.driver_id, array_to_string(v_b, ',') USING ERRCODE = 'integrity_constraint_violation';
+  END IF;
+  IF 'VEHICLE_NOT_ACTIVE' = ANY (v_b) OR 'VEHICLE_NOT_FOUND' = ANY (v_b) THEN
+    RAISE EXCEPTION 'vehicle % is not active (status %)', NEW.vehicle_id, (SELECT status FROM vehicles WHERE id = NEW.vehicle_id) USING ERRCODE = 'integrity_constraint_violation';
+  END IF;
+  IF 'PARTNER_NOT_OPERATIONAL' = ANY (v_b) THEN
+    RAISE EXCEPTION 'assignment involves a partner that is not operationally eligible (vehicle %, driver %)', NEW.vehicle_id, NEW.driver_id USING ERRCODE = 'integrity_constraint_violation';
+  END IF;
+  IF 'CATEGORY_COMPLIANCE_PENDING' = ANY (v_b) THEN
+    RAISE EXCEPTION 'vehicle % category is not commercially eligible', NEW.vehicle_id USING ERRCODE = 'integrity_constraint_violation';
+  END IF;
+  IF 'SEATING_OUT_OF_CATEGORY_RANGE' = ANY (v_b) THEN
+    RAISE EXCEPTION 'vehicle % seating capacity is outside its category range', NEW.vehicle_id USING ERRCODE = 'integrity_constraint_violation';
+  END IF;
+  IF 'DOCUMENTS_NONCOMPLIANT' = ANY (v_b) THEN
+    v_gaps := fn_vehicle_blocking_gaps(NEW.vehicle_id, v_trip_end, v_today);
+    IF cardinality(v_gaps) > 0 THEN
+      RAISE EXCEPTION 'vehicle % lacks a valid approved document: %', NEW.vehicle_id, v_gaps[1] USING ERRCODE = 'integrity_constraint_violation';
+    END IF;
+    v_gaps := fn_driver_blocking_gaps(NEW.driver_id, v_trip_end);
+    RAISE EXCEPTION 'driver % lacks a valid approved document: %', NEW.driver_id, COALESCE(v_gaps[1], 'UNKNOWN') USING ERRCODE = 'integrity_constraint_violation';
+  END IF;
+  IF 'PARTNER_MISMATCH' = ANY (v_b) THEN
+    RAISE EXCEPTION 'driver % and vehicle % do not belong to the same fleet partner', NEW.driver_id, NEW.vehicle_id USING ERRCODE = 'integrity_constraint_violation';
+  END IF;
+  IF 'LICENCE_CLASS_INCOMPATIBLE' = ANY (v_b) THEN
+    RAISE EXCEPTION 'driver % has no approved licence-class rule for vehicle %', NEW.driver_id, NEW.vehicle_id USING ERRCODE = 'integrity_constraint_violation';
+  END IF;
+  -- D-41 catalogue visibility is not operational eligibility: a draft category is never an unrestricted assignment candidate; an
+  -- inactive one may still serve an EXISTING confirmed booking (its category was withdrawn from sale after confirmation)
+  IF v_cat_status = 'draft' OR (v_cat_status = 'inactive' AND v_booking_status IS DISTINCT FROM 'confirmed') THEN
+    RAISE EXCEPTION 'vehicle % category is not available for new assignments', NEW.vehicle_id USING ERRCODE = 'integrity_constraint_violation';
+  END IF;
+  IF v_booking_status IN ('cancelled', 'expired', 'completed', 'no_show') THEN
+    RAISE EXCEPTION 'booking % is closed and cannot receive a new assignment', NEW.booking_id USING ERRCODE = 'integrity_constraint_violation';
+  END IF;
+  -- availability (11.20): an ACTIVE operator block, leave, temporary unavailability or maintenance window on the driver or the vehicle refuses a
+  -- new assignment that overlaps it. (hold / booked / buffer belong to the booking flow and are not read here.) The block linked to this very
+  -- assignment, if any, is not a conflict.
+  IF EXISTS (SELECT 1 FROM availability_blocks ab
+              WHERE ab.status = 'active' AND ab.kind IN ('maintenance', 'operator_block', 'leave', 'temporary_unavailability')
+                AND (ab.vehicle_id = NEW.vehicle_id OR ab.driver_id = NEW.driver_id)
+                AND ab.period && tstzrange(NEW.starts_at, NEW.ends_at, '[)')
+                AND ab.id IS DISTINCT FROM NEW.driver_block_id AND ab.id IS DISTINCT FROM NEW.vehicle_block_id) THEN
+    RAISE EXCEPTION 'driver % or vehicle % is unavailable during this period (availability block)', NEW.driver_id, NEW.vehicle_id USING ERRCODE = 'integrity_constraint_violation';
   END IF;
   RETURN NEW;
 END

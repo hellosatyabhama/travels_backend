@@ -30,6 +30,12 @@ export class DriverDocument {
   @Column({ name: 'document_number', type: 'varchar', length: 100, nullable: true, select: false })
   documentNumber: string | null;
 
+  @Column({ name: 'document_number_encrypted', type: 'text', nullable: true, select: false })
+  documentNumberEncrypted: string | null;
+
+  @Column({ name: 'document_number_last4', type: 'varchar', length: 4, nullable: true })
+  documentNumberLast4: string | null;
+
   @Column({ name: 'file_id', type: 'uuid' })
   fileId: string;
 

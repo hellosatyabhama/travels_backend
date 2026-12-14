@@ -3,13 +3,16 @@
   LoggerService as NestLoggerService,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import pino, { Logger } from 'pino';
+import pino, { DestinationStream, Logger } from 'pino';
 
 @Injectable()
 export class AppLoggerService
   implements NestLoggerService
 {
   private readonly logger: Logger;
+
+  /** Test seam: when set BEFORE the application is created, the real logger writes here (so tests can inspect emitted output). Unset in production. */
+  static destination?: DestinationStream;
 
   constructor(config: ConfigService) {
     this.logger = pino({
@@ -33,6 +36,8 @@ export class AppLoggerService
           '*.refreshToken',
           '*.otp',
           '*.secret',
+          'pan', 'documentNumber', 'licenceNumber', 'document_number', 'licence_number', 'pan_encrypted', 'document_number_encrypted', 'licence_number_encrypted', 'licence_number_hash',
+          '*.pan', '*.documentNumber', '*.licenceNumber', '*.document_number', '*.licence_number', '*.pan_encrypted', '*.document_number_encrypted', '*.licence_number_encrypted', '*.licence_number_hash',
           'req.headers.authorization',
           'req.headers.cookie',
           'req.body',
@@ -40,7 +45,7 @@ export class AppLoggerService
         ],
         censor: '[REDACTED]',
       },
-    });
+    }, AppLoggerService.destination);
   }
 
   log(message: unknown, ...optionalParams: unknown[]) {

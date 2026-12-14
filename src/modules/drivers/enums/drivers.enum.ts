@@ -33,3 +33,24 @@ export const DriverVehicleAssignmentStatus = {
   ENDED: 'ended',
 } as const;
 export type DriverVehicleAssignmentStatus = (typeof DriverVehicleAssignmentStatus)[keyof typeof DriverVehicleAssignmentStatus];
+
+export const LicenceVehicleClassRuleVehicleClass = {
+  HATCHBACK: 'hatchback',
+  SEDAN: 'sedan',
+  SUV: 'suv',
+  MPV: 'mpv',
+  VAN: 'van',
+  TEMPO_TRAVELLER: 'tempo_traveller',
+  MINI_BUS: 'mini_bus',
+  MOTORCYCLE: 'motorcycle',
+  SCOOTER: 'scooter',
+  OTHER: 'other',
+} as const;
+export type LicenceVehicleClassRuleVehicleClass = (typeof LicenceVehicleClassRuleVehicleClass)[keyof typeof LicenceVehicleClassRuleVehicleClass];
+
+export const LicenceVehicleClassRuleStatus = {
+  DRAFT: 'draft',
+  ACTIVE: 'active',
+  RETIRED: 'retired',
+} as const;
+export type LicenceVehicleClassRuleStatus = (typeof LicenceVehicleClassRuleStatus)[keyof typeof LicenceVehicleClassRuleStatus];

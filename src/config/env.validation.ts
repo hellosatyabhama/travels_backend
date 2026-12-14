@@ -1,3 +1,4 @@
+import { validateKeyringInput } from '../infrastructure/sensitive/sensitive-keys';
 import Joi from 'joi';
 
 export const envValidationSchema = Joi.object({
@@ -78,6 +79,11 @@ export const envValidationSchema = Joi.object({
   ARGON2_MAX_CONCURRENCY: Joi.number().integer().min(1).max(64).default(4),
   ARGON2_MAX_QUEUE: Joi.number().integer().min(1).max(1000).default(64),
   MFA_ENCRYPTION_PREVIOUS_KEYS: Joi.string().allow('').default(''),
+  // Dedicated keyring for sensitive identifiers (PAN, document and licence numbers). Never reuse the JWT/MFA secrets.
+  SENSITIVE_DATA_KEY: Joi.string().allow('').default(''),
+  SENSITIVE_DATA_KEY_VERSION: Joi.number().integer().min(1).max(999999).default(1),
+  SENSITIVE_DATA_PREVIOUS_KEYS: Joi.string().allow('').default(''),
+  SENSITIVE_BLIND_INDEX_KEY: Joi.string().allow('').default(''),
   MFA_TOTP_ISSUER: Joi.string().default('SB Travels'),
   MFA_TOTP_TOLERANCE_SECONDS: Joi.number().integer().min(0).max(60).default(30),
   SMTP_SECURE: Joi.boolean().default(false),
@@ -89,6 +95,71 @@ export const envValidationSchema = Joi.object({
   PROFILE_PICTURE_CLEANUP_BATCH_SIZE: Joi.number().integer().min(10).max(1000).default(100),
   PROFILE_PICTURE_CLEANUP_MAX_BATCHES: Joi.number().integer().min(1).max(50).default(5),
   PROFILE_PICTURE_CLEANUP_REPAIR_DANGLING: Joi.boolean().default(false),
+  // Phase 11.2 document engine. Scanner default is 'none': documents then stay quarantined (never treated as clean).
+  DOCUMENT_SCANNER_PROVIDER: Joi.string().valid('none', 'clamav', 'test').default('none'),
+  DOCUMENT_MAX_FILE_BYTES: Joi.number().integer().min(1024).max(52428800).default(10485760),
+  DOCUMENT_IMAGE_MIN_SIDE: Joi.number().integer().min(1).max(5000).default(100),
+  DOCUMENT_IMAGE_MAX_SIDE: Joi.number().integer().min(100).max(30000).default(12000),
+  DOCUMENT_IMAGE_MAX_PIXELS: Joi.number().integer().min(10000).max(100000000).default(40000000),
+  DOCUMENT_IMAGE_MAX_CONCURRENT: Joi.number().integer().min(1).max(8).default(2),
+  DOCUMENT_IMAGE_MAX_QUEUED: Joi.number().integer().min(0).max(100).default(8),
+  VEHICLE_PHOTO_MAX_PER_VEHICLE: Joi.number().integer().min(1).max(50).default(12),
+  VEHICLE_PHOTO_MAX_BYTES: Joi.number().integer().min(65536).max(20971520).default(5242880),
+  VEHICLE_PHOTO_MIN_SIDE: Joi.number().integer().min(32).max(2000).default(200),
+  VEHICLE_PHOTO_MAX_SIDE: Joi.number().integer().min(200).max(12000).default(6000),
+  VEHICLE_PHOTO_MAX_PIXELS: Joi.number().integer().min(100000).max(80000000).default(24000000),
+  CLAMAV_HOST: Joi.string().default('clamav'),
+  CLAMAV_PORT: Joi.number().port().default(3310),
+  DOCUMENT_SCAN_TIMEOUT_MS: Joi.number().integer().min(1000).max(600000).default(60000),
+  DOCUMENT_SCAN_CONCURRENCY: Joi.number().integer().min(1).max(4).default(1),
+  DOCUMENT_SCAN_MAX_ATTEMPTS: Joi.number().integer().min(1).max(50).default(8),
+  DOCUMENT_SCAN_LEASE_SECONDS: Joi.number().integer().min(30).max(3600).default(300),
+  DOCUMENT_SCAN_WORKER_ENABLED: Joi.boolean().default(true),
+  DOCUMENT_SCAN_SWEEP_ENABLED: Joi.boolean().default(true),
+  DOCUMENT_SCAN_SWEEP_INTERVAL_SECONDS: Joi.number().integer().min(10).max(3600).default(60),
+  DOCUMENT_SCAN_SWEEP_BATCH: Joi.number().integer().min(1).max(500).default(50),
+  FLEET_EXPIRY_SWEEP_ENABLED: Joi.boolean().default(false),
+  FLEET_EXPIRY_SWEEP_INTERVAL_MINUTES: Joi.number().integer().min(5).max(1440).default(60),
+  FLEET_EXPIRY_SWEEP_BATCH: Joi.number().integer().min(10).max(1000).default(100),
+  DOCUMENT_ORPHAN_SWEEP_ENABLED: Joi.boolean().default(false),
+  DOCUMENT_ORPHAN_INTERVAL_MINUTES: Joi.number().integer().min(15).max(10080).default(360),
+  DOCUMENT_ORPHAN_GRACE_MINUTES: Joi.number().integer().min(60).max(43200).default(1440),
+  DOCUMENT_ORPHAN_BATCH: Joi.number().integer().min(10).max(2000).default(200),
+  DOCUMENT_ORPHAN_MODE: Joi.string().valid('report', 'delete').default('report'),
+
+  // Phase 12 commercial configuration. Both values fail CLOSED: with the defaults no quotation can be created until the business sets them.
+  PRICING_TAX_MODE: Joi.string().valid('unconfigured', 'none', 'exclusive').default('unconfigured'),
+  QUOTE_VALIDITY_MINUTES: Joi.number().integer().min(5).max(10080).optional(),
+  CATALOGUE_PLACE_SEARCH_MAX: Joi.number().integer().min(5).max(100).default(25),
+
+  // Phase 13 booking configuration. Every value without a default fails CLOSED: the affected operation is refused until the business sets it.
+  BOOKING_HOLD_MINUTES: Joi.number().integer().min(5).max(1440).optional(),
+  PAYMENT_ADVANCE_MODE: Joi.string().valid('unconfigured', 'full', 'percent', 'fixed').default('unconfigured'),
+  PAYMENT_ADVANCE_BPS: Joi.number().integer().min(1).max(10000).optional(),
+  PAYMENT_ADVANCE_FIXED_MINOR: Joi.number().integer().min(1).max(1_000_000_000_000).optional(),
+  BOOKING_HOLD_EXPIRY_ENABLED: Joi.boolean().default(false),
+  BOOKING_HOLD_EXPIRY_INTERVAL_MINUTES: Joi.number().integer().min(1).max(60).default(5),
+  BOOKING_HOLD_EXPIRY_BATCH: Joi.number().integer().min(1).max(1000).default(100),
+  IDEMPOTENCY_TTL_HOURS: Joi.number().integer().min(1).max(168).default(24),
+  // Phase 14 payments. The provider is OFF by default; nothing here is a production value. 'test' is a deterministic in-memory provider and is
+  // refused in production. Live mode needs an explicit second switch AND a live key; a test key can never run in live mode and vice versa.
+  QUEUE_PREFIX: Joi.string().pattern(/^[a-z0-9][a-z0-9-]{1,40}$/).default('sb-travels'),
+  PAYMENT_PROVIDER: Joi.string().valid('none', 'razorpay', 'test').default('none'),
+  PAYMENT_PROVIDER_MODE: Joi.string().valid('test', 'live').default('test'),
+  PAYMENT_LIVE_ENABLED: Joi.boolean().default(false),
+  RAZORPAY_KEY_ID: Joi.string().pattern(/^rzp_(test|live)_[A-Za-z0-9]{6,40}$/).optional(),
+  RAZORPAY_KEY_SECRET: Joi.string().min(16).max(128).optional(),
+  RAZORPAY_WEBHOOK_SECRET: Joi.string().min(16).max(256).optional(),
+  PAYMENT_PROVIDER_TIMEOUT_MS: Joi.number().integer().min(1000).max(30000).default(8000),
+  PAYMENT_ORDER_TTL_MINUTES: Joi.number().integer().min(5).max(1440).default(60),
+  PAYMENT_WEBHOOK_MAX_BYTES: Joi.number().integer().min(4096).max(262144).default(65536),
+  PAYMENT_WORKER_ENABLED: Joi.boolean().default(false),
+  PAYMENT_WORKER_INTERVAL_MINUTES: Joi.number().integer().min(1).max(60).default(5),
+  PAYMENT_WORKER_BATCH: Joi.number().integer().min(1).max(500).default(50),
+  PAYMENT_RECONCILIATION_ENABLED: Joi.boolean().default(false),
+  PAYMENT_RECONCILIATION_PAGE_SIZE: Joi.number().integer().min(10).max(100).default(100),
+  PAYMENT_RECONCILIATION_MAX_PAGES: Joi.number().integer().min(1).max(200).default(20),
+  DOCUMENT_RETENTION_DAYS: Joi.number().integer().min(1).max(36500).optional(),
   TRUST_PROXY: Joi.string().allow('').default(''),
   DEFAULT_CURRENCY: Joi.string().length(3).uppercase().default('INR'),
   BUSINESS_TIMEZONE: Joi.string().default('Asia/Kolkata'),
@@ -97,8 +168,31 @@ export const envValidationSchema = Joi.object({
     if (v.AUTH_GOOGLE_ENABLED && !(v.GOOGLE_CLIENT_ID_WEB || v.GOOGLE_CLIENT_ID_ANDROID || v.GOOGLE_CLIENT_ID_IOS)) {
       return helpers.message({ custom: 'AUTH_GOOGLE_ENABLED requires at least one GOOGLE_CLIENT_ID_*' });
     }
+    if (v.NODE_ENV === 'production' && v.PAYMENT_PROVIDER === 'test') {
+      return helpers.message({ custom: 'PAYMENT_PROVIDER=test is not allowed in production' });
+    }
+    if (v.PAYMENT_PROVIDER === 'razorpay') {
+      if (!(v.RAZORPAY_KEY_ID && v.RAZORPAY_KEY_SECRET && v.RAZORPAY_WEBHOOK_SECRET)) {
+        return helpers.message({ custom: 'RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET are required when PAYMENT_PROVIDER=razorpay' });
+      }
+      const live = String(v.RAZORPAY_KEY_ID).startsWith('rzp_live_');
+      if (live !== (v.PAYMENT_PROVIDER_MODE === 'live')) {
+        return helpers.message({ custom: 'RAZORPAY_KEY_ID does not match PAYMENT_PROVIDER_MODE (a live key needs mode live and a test key needs mode test)' });
+      }
+      if (v.PAYMENT_PROVIDER_MODE === 'live' && v.PAYMENT_LIVE_ENABLED !== true) {
+        return helpers.message({ custom: 'live payments need PAYMENT_LIVE_ENABLED=true as an explicit second switch' });
+      }
+    }
+    if (v.NODE_ENV === 'production' && v.DOCUMENT_SCANNER_PROVIDER === 'test') {
+      return helpers.message({ custom: "DOCUMENT_SCANNER_PROVIDER=test is a test double and cannot be used in production" });
+    }
     if (v.NODE_ENV === 'production' && v.AUTH_TOTP_ENABLED && String(v.MFA_ENCRYPTION_KEY).length < 32) {
       return helpers.message({ custom: 'MFA_ENCRYPTION_KEY (>= 32 chars) is required in production when TOTP is enabled' });
+    }
+    const keyProblems = validateKeyringInput({ key: v.SENSITIVE_DATA_KEY, version: v.SENSITIVE_DATA_KEY_VERSION, previous: v.SENSITIVE_DATA_PREVIOUS_KEYS, blindIndexKey: v.SENSITIVE_BLIND_INDEX_KEY, forbidden: [v.JWT_SECRET, v.MFA_ENCRYPTION_KEY] });
+    if (keyProblems.length) return helpers.message({ custom: keyProblems[0] });
+    if (v.NODE_ENV === 'production' && !(v.SENSITIVE_DATA_KEY && v.SENSITIVE_BLIND_INDEX_KEY)) {
+      return helpers.message({ custom: 'SENSITIVE_DATA_KEY and SENSITIVE_BLIND_INDEX_KEY are required in production (generate with: npm run sensitive:keygen)' });
     }
     if (v.AUTH_SMS_OTP_ENABLED) {
       return helpers.message({ custom: 'AUTH_SMS_OTP_ENABLED must remain false: SMS OTP is disabled by decision' });

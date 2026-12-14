@@ -124,3 +124,4 @@ erDiagram
 - `quotes`: trigger `trg_quotes_fare_totals`
 - `quotes`: trigger `trg_quotes_immutable`
 - `quotes`: trigger `trg_quotes_no_delete`
+- `quotes`: trigger `trg_quotes_offerable`

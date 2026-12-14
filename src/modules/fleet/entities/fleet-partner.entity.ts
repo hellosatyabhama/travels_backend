@@ -25,6 +25,12 @@ export class FleetPartner {
   @Column({ name: 'pan', type: 'varchar', length: 10, nullable: true, select: false })
   pan: string | null;
 
+  @Column({ name: 'pan_encrypted', type: 'text', nullable: true, select: false })
+  panEncrypted: string | null;
+
+  @Column({ name: 'pan_last4', type: 'varchar', length: 4, nullable: true })
+  panLast4: string | null;
+
   @Column({ name: 'contact_name', type: 'varchar', length: 150 })
   contactName: string;
 

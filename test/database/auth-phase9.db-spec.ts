@@ -44,8 +44,8 @@ describe('Phase 9 forward migration (AuthPhase9)', () => {
       }));
   });
 
-  it('seed baseline is unchanged: 9 roles, 108 permissions, 315 role-permission mappings', async () => {
+  it('seed baseline: 9 roles, 108 permissions, 318 role-permission mappings (315 + OPERATIONS fleet:approve, vehicles:approve and drivers:approve, Phase 11 decision D-02)', async () => {
     const [r] = await ds.query(`SELECT (SELECT count(*)::int FROM roles) roles, (SELECT count(*)::int FROM permissions) perms, (SELECT count(*)::int FROM role_permissions) maps`);
-    expect(r).toEqual({ roles: 9, perms: 108, maps: 315 });
+    expect(r).toEqual({ roles: 9, perms: 108, maps: 318 });
   });
 });

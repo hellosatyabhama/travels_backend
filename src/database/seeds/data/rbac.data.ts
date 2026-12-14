@@ -86,7 +86,7 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
   OPERATIONS: list(`
     catalogue:read customers:read quotes:read bookings:read bookings:create_on_behalf bookings:update bookings:cancel bookings:confirm
     booking_changes:approve inventory:read inventory:manage payments:read refunds:read dispatch:read dispatch:assign dispatch:reassign
-    trips:read trips:manage tracking:read availability:manage vehicles:read vehicles:manage drivers:read drivers:manage fleet:read
+    trips:read trips:manage tracking:read availability:manage vehicles:read vehicles:manage vehicles:approve drivers:read drivers:manage drivers:approve fleet:read fleet:approve
     documents:review support:read safety:read safety:respond enquiries:read enquiries:manage reports:read uploads:read
   `),
   DISPATCHER: list(`

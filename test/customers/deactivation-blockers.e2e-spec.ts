@@ -56,6 +56,28 @@ describe('account deactivation: blockers, terminal states and the booking race c
     expect((await c.get('/me', reg.access)).status).toBe(200);
   });
 
+  it('settled booking changes (applied, cancelled, expired) never block deactivation (Phase 13)', async () => {
+    const { c, reg, customerId } = await customer();
+    const b = await booking(customerId, reg.userId, { status: 'cancelled', payment: 'paid' });
+    for (const [st, stamp] of [['applied', ', applied_at'], ['cancelled', ''], ['expired', '']] as const)
+      await ctx.ds.query(
+        `INSERT INTO booking_change_requests (booking_id, requested_by, requested_by_type, change_type, status, requires_approval, price_difference_minor, amount_due_minor, refund_due_minor${stamp})
+         VALUES ($1,$2,'customer','reschedule',$3,false,0,0,0${stamp ? ', now()' : ''})`, [b.booking, reg.userId, st]);
+    expect((await attempt(c, reg.access)).status).toBe(200);
+    expect(await statusOf(reg.userId)).toBe('disabled');
+  });
+
+  it.each(['quoted', 'pending_payment', 'pending_approval', 'approved'])('a %s change request blocks deactivation (Phase 13)', async (status) => {
+    const { c, reg, customerId } = await customer();
+    const b = await booking(customerId, reg.userId, { status: 'cancelled', payment: 'paid' });
+    await ctx.ds.query(
+      `INSERT INTO booking_change_requests (booking_id, requested_by, requested_by_type, change_type, status, requires_approval, price_difference_minor, amount_due_minor, refund_due_minor)
+       VALUES ($1,$2,'customer','reschedule',$3,false,0,0,0)`, [b.booking, reg.userId, status]);
+    const r = await attempt(c, reg.access);
+    expect(r.status).toBe(409); expect(r.body.error.message).toContain('booking changes in progress');
+    expect(await statusOf(reg.userId)).toBe('active');
+  });
+
   it.each(['requested', 'approved', 'processing'])('a %s refund blocks deactivation even when the booking itself is finished', async (status) => {
     const { c, reg, customerId } = await customer();
     const b = await booking(customerId, reg.userId, { status: 'cancelled', payment: 'paid', captured: true });

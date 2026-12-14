@@ -53,13 +53,40 @@ export class DbFactory {
     return r.id;
   }
 
+  /**
+   * A stored file in the state an APPROVED document's file is always in since Phase 11.2: right category and a clean scan bound to
+   * its own hash (the database refuses `under_review` / `approved` documents otherwise).
+   */
+  async cleanDocumentFile(category: 'vehicle_document' | 'driver_document' | 'partner_document'): Promise<string> {
+    const key = `test/${randomUUID()}`;
+    const r = await this.one(
+      `INSERT INTO stored_files (storage_key, original_filename, mime_type, size_bytes, sha256, category, scan_status, scanned_at, scanned_sha256, scan_engine)
+       VALUES ($1, 'f.pdf', 'application/pdf', 100, $2, $3, 'clean', now(), $2, 'test-factory') RETURNING id`,
+      [key, sha256(key), category],
+    );
+    return r.id;
+  }
+
   // ── geography / catalogue ──
   async serviceType(code = 'OUTSTATION_ONE_WAY'): Promise<string> {
     return (await this.one(`SELECT id FROM service_types WHERE code = $1`, [code])).id;
   }
 
-  async category(code = 'SEATER_4'): Promise<string> {
-    return (await this.one(`SELECT id FROM vehicle_categories WHERE code = $1`, [code])).id;
+  /** The seeded launch/placeholder categories are all `draft`; tests that need an assignable category pass `activate` (D-41: a draft category is never an assignment candidate). */
+  /**
+   * A private, ACTIVE four-passenger category for fixtures that need "some assignable category". Seeded categories (SEATER_*, the launch
+   * catalogue) are left untouched, so committed e2e fixtures cannot change what the seed guarantees (draft until the business activates them).
+   */
+  async testCategory(): Promise<string> {
+    const code = `TST_${rnd(10)}`;
+    return (await this.one(
+      `INSERT INTO vehicle_categories (code, name, vehicle_class, passenger_capacity, status) VALUES ($1, $1, 'other', 4, 'active') RETURNING id`, [code])).id;
+  }
+
+  async category(code = 'SEATER_4', o: { activate?: boolean } = { activate: true }): Promise<string> {
+    const id = (await this.one(`SELECT id FROM vehicle_categories WHERE code = $1`, [code])).id;
+    if (o.activate) await this.m.query(`UPDATE vehicle_categories SET status = 'active' WHERE id = $1 AND status = 'draft'`, [id]);
+    return id;
   }
 
   async serviceArea(): Promise<string> {
@@ -74,9 +101,10 @@ export class DbFactory {
     );
     const area = await this.one(
       `INSERT INTO service_areas (city_id, code, name, boundary, status)
-       VALUES ($1, $2, 'Test area', ST_Multi(ST_MakeEnvelope(77.40, 12.80, 77.80, 13.15, 4326)), 'active')
+       VALUES ($1, $2, 'Test area', ST_Multi(ST_MakeEnvelope($3::float8, $4::float8, $3::float8 + 0.005, $4::float8 + 0.005, 4326)), 'active')
        RETURNING id`,
-      [city.id, `T_${rnd(8)}`],
+      // A unique 0.005-degree cell per call: two ACTIVE areas may not overlap (trg_service_areas_no_overlap), and one test often needs several.
+      [city.id, `T_${rnd(8)}`, 100 + Math.floor(Math.random() * 6000) / 100, -50 + Math.floor(Math.random() * 9000) / 100],
     );
     return area.id;
   }
@@ -91,7 +119,7 @@ export class DbFactory {
 
   // ── fleet ──
   async vehicle(o: { categoryId?: string; partnerId?: string | null; status?: string } = {}): Promise<string> {
-    const categoryId = o.categoryId ?? (await this.category());
+    const categoryId = o.categoryId ?? (await this.testCategory());
     const r = await this.one(
       `INSERT INTO vehicles (registration_number, fleet_partner_id, vehicle_category_id, manufacturer, model, manufacturing_year, seating_capacity, status)
        VALUES ($1, $2, $3, 'TestMake', 'TestModel', 2022, 4, $4) RETURNING id`,
@@ -100,16 +128,37 @@ export class DbFactory {
     return r.id;
   }
 
-  async driver(o: { eligible?: boolean } = {}): Promise<{ userId: string; driverId: string }> {
+  /**
+   * Test data only: an approved licence-class rule from `licenceClass` to EVERY vehicle class. Production has no such rule (official
+   * mappings are a business decision); the assignment guard refuses a pair without one.
+   */
+  async licenceRules(licenceClass = 'TESTCLASS'): Promise<void> {
+    const approver = await this.staff();
+    for (const vc of ['hatchback', 'sedan', 'suv', 'mpv', 'van', 'tempo_traveller', 'mini_bus', 'motorcycle', 'scooter', 'other']) {
+      await this.m.query(
+        `INSERT INTO licence_vehicle_class_rules (licence_class, vehicle_class, status, approved_by, approved_at, source_reference)
+         VALUES ($1, $2, 'active', $3, now(), 'test data') ON CONFLICT DO NOTHING`,
+        [licenceClass, vc, approver],
+      );
+    }
+  }
+
+  /**
+   * `eligible:false` yields a driver that is not approved (suspended): eligibility is evaluated from the facts, the stored flag is only a cache.
+   * `partnerId` places the driver under a fleet partner (default: platform-owned, like the default vehicle).
+   */
+  async driver(o: { eligible?: boolean; partnerId?: string | null; licenceClass?: string | null } = {}): Promise<{ userId: string; driverId: string }> {
     const userId = await this.user({ accountType: 'driver' });
     const approver = await this.staff();
     const eligible = o.eligible ?? true;
     const hash = sha256(randomUUID());
+    const licenceClass = o.licenceClass === undefined ? 'TESTCLASS' : o.licenceClass;
+    if (o.licenceClass === undefined) await this.licenceRules(licenceClass as string); // only the default test class gets rules; an explicit class is the caller's to configure
     const r = await this.one(
-      `INSERT INTO driver_profiles (user_id, licence_number_encrypted, licence_number_hash, licence_number_last4, licence_valid_until,
+      `INSERT INTO driver_profiles (user_id, fleet_partner_id, licence_number_encrypted, licence_number_hash, licence_number_last4, licence_class, licence_valid_until,
                                     approval_status, eligibility_status, approved_by, approved_at)
-       VALUES ($1, 'v1:ciphertext', $2, '1234', CURRENT_DATE + 365, 'approved', $3, $4, now()) RETURNING id`,
-      [userId, hash, eligible ? 'eligible' : 'ineligible', approver],
+       VALUES ($1, $2, 'v1:ciphertext', $3, '1234', $4, CURRENT_DATE + 365, $5, $6, $7, now()) RETURNING id`,
+      [userId, o.partnerId ?? null, hash, licenceClass, eligible ? 'approved' : 'suspended', eligible ? 'eligible' : 'ineligible', approver],
     );
     return { userId, driverId: r.id };
   }
@@ -117,13 +166,14 @@ export class DbFactory {
   /** Approves every required, assignment-blocking document type for a vehicle or driver. */
   async approveRequiredDocuments(owner: { vehicleId?: string; driverId?: string }, validUntil: Date = new Date(Date.now() + 400 * DAY)): Promise<void> {
     const ownerType = owner.vehicleId ? 'vehicle' : 'driver';
+    // Vehicles: the assignment-blocking types. Drivers: EVERY required type (the driver evaluator, fn_driver_blocking_gaps, requires all of them).
     const types = await this.m.query(
-      `SELECT id FROM document_types WHERE owner_type = $1 AND is_required AND blocks_assignment_when_expired AND status = 'active'`,
+      `SELECT id FROM document_types WHERE owner_type = $1 AND is_required AND (blocks_assignment_when_expired OR $1 = 'driver') AND status = 'active'`,
       [ownerType],
     );
     const reviewer = await this.staff();
     for (const t of types) {
-      const fileId = await this.file();
+      const fileId = await this.cleanDocumentFile(owner.vehicleId ? 'vehicle_document' : 'driver_document');
       if (owner.vehicleId) {
         await this.m.query(
           `INSERT INTO vehicle_documents (vehicle_id, document_type_id, file_id, expires_on, status, reviewed_by, reviewed_at)
@@ -172,7 +222,7 @@ export class DbFactory {
   async quote(o: { userId: string; categoryId?: string; areaId?: string; passengers?: number; expiresInMs?: number; withComponents?: boolean } ): Promise<{
     id: string; areaId: string; categoryId: string; tariffVersionId: string; policyVersionId: string; pickupAt: Date; endAt: Date;
   }> {
-    const categoryId = o.categoryId ?? (await this.category());
+    const categoryId = o.categoryId ?? (await this.testCategory());
     const areaId = o.areaId ?? (await this.serviceArea());
     const tariffVersionId = await this.tariffVersion({ areaId, categoryId });
     const policyVersionId = await this.policyVersion();
