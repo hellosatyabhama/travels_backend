@@ -86,3 +86,13 @@ Maps each SRS requirement (`Travel_Booking_Platform_Requirements`) to the schema
 | Phase 14 late/excess/mismatched payments | `payment_exceptions` (migration 40/41), `/v1/admin/payment-exceptions/*` | **Built and tested** |
 | Phase 14 BKG-03 payment-triggered confirmation | `PaymentSettlementService` -> `BookingConfirmationService.confirmAfterPayment` | **Built and tested** (capture-vs-expiry race) |
 | Phase 14 reschedule fee payment | purpose `change` -> `BookingChangeService.applyChange` | **Built and tested** |
+| Phase 15 dispatch queue, readiness blockers (booking-level) | `GET /v1/admin/dispatch/queue`, `/dispatch/bookings/{id}`; `DispatchReadinessService`; `docs/dispatch/dispatch-architecture.md` | **Built and tested**; manual only, no auto-dispatch |
+| Phase 15 driver and vehicle matching, deterministic and explained | `GET /v1/admin/dispatch/bookings/{id}/candidates`; `DispatchMatchingService`; reuses `fn_assignment_pair_blockers` | **Built and tested**; **licence-class mappings awaiting business**; no GPS ranking (Phase 16) |
+| Phase 15 manual assign, atomic reassign, withdraw, history | `/v1/admin/dispatch/bookings/{id}/assignments`, `/admin/assignments/{id}/reassign|cancel`; exclusion constraints; `fn_check_assignment_transition` (migration 42) | **Built and tested incl. real concurrency** |
+| Phase 15 driver accept / reject, configurable deadline | `/v1/driver/assignments/*`; `AssignmentExpiryWorker` | **Built and tested**; **acceptance window awaiting business** (no default; worker off) |
+| Phase 15 trip lifecycle, server-owned state | `/v1/driver/trips/*`, `/admin/trips/*`; `fn_check_trip_transition`, `fn_check_trip_assignment` | **Built and tested**; no-show and extra-charge rules awaiting business |
+| Phase 15 pickup verification (OTP) | `PickupCodeService`, `PICKUP_OTP_KEY`; `docs/dispatch/pickup-verification-security.md` | **Built and tested**; TTL and attempt limits awaiting business; **no SMS/WhatsApp delivery** |
+| Phase 15 trip completion evidence | `trip_completion_records`; `POST /v1/driver/trips/{id}/complete` | **Built and tested**; no fare, invoice, ledger or payout (Phase 18) |
+| Phase 15 CUS-07 assigned driver and vehicle shown to the customer | `GET /v1/trips/booking/{bookingId}` | **Built and tested** |
+| Phase 15 support (customer and driver tickets, internal notes) | `/v1/support/*`, `/v1/admin/support/*` | **Built and tested**; attachments deferred; SLA awaiting business |
+| Phase 15 safety (SOS, incidents, emergency contacts) | `/v1/safety/*`, `/v1/admin/safety/*`; `uq_sos_alerts_one_open_per_user_trip` | **Built and tested**; an internal queue only, **no emergency-service contact**; escalation procedure awaiting business |

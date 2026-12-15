@@ -419,6 +419,24 @@ export const m11: MigrationSpec = {
         "vehicle_live: vehicle_id, starts_at | status IN ('offered','accepted')",
         "offer_expiry: respond_by | status = 'offered' AND respond_by IS NOT NULL",
       ],
+      sql: [
+        `CREATE FUNCTION fn_check_assignment_transition() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
+BEGIN
+  IF NEW.status = OLD.status THEN
+    RETURN NEW;
+  END IF;
+  IF NOT (CASE OLD.status
+            WHEN 'offered' THEN NEW.status IN ('accepted', 'rejected', 'expired', 'withdrawn', 'replaced')
+            WHEN 'accepted' THEN NEW.status IN ('completed', 'withdrawn', 'replaced')
+            ELSE false
+          END) THEN
+    RAISE EXCEPTION 'assignment % cannot move from % to %', OLD.id, OLD.status, NEW.status USING ERRCODE = 'integrity_constraint_violation';
+  END IF;
+  RETURN NEW;
+END
+$$`,
+        `CREATE TRIGGER trg_booking_assignments_transition BEFORE UPDATE OF status ON booking_assignments FOR EACH ROW EXECUTE FUNCTION fn_check_assignment_transition()`,
+      ],
     },
     history('assignment_status_history', 'assignments', 'assignment_id', 'booking_assignments', 'Append-only assignment status transitions.'),
     {
@@ -430,6 +448,10 @@ export const m11: MigrationSpec = {
         "trip_status text in=scheduled|driver_assigned|driver_accepted|driver_en_route|driver_arrived|in_progress|completed|cancelled|interrupted|no_show d='scheduled'",
         'start_pin_hash sha256 null sec',
         'pin_attempts smallint nn d=0',
+        'pin_generation int nn d=0',
+        'pin_issued_at timestamptz null',
+        'pin_expires_at timestamptz null',
+        'pin_verified_at timestamptz null',
         'scheduled_start_at timestamptz',
         'scheduled_end_at timestamptz',
         'arrived_at timestamptz null',
@@ -449,10 +471,61 @@ export const m11: MigrationSpec = {
         'odometer_order: odometer_end_km IS NULL OR odometer_start_km IS NULL OR odometer_end_km >= odometer_start_km',
         `completed_has_times: trip_status <> 'completed' OR (started_at IS NOT NULL AND ended_at IS NOT NULL)`,
         `started_has_time: trip_status NOT IN ('in_progress','completed') OR started_at IS NOT NULL`,
+        'pin_generation_nonneg: pin_generation >= 0',
+        'pin_window: pin_issued_at IS NULL OR pin_expires_at IS NULL OR pin_expires_at > pin_issued_at',
+        'pin_issued_complete: start_pin_hash IS NULL OR (pin_issued_at IS NOT NULL AND pin_expires_at IS NOT NULL)',
+        `started_verified: trip_status NOT IN ('in_progress','completed') OR pin_verified_at IS NOT NULL`,
+        `arrived_has_time: trip_status NOT IN ('driver_arrived','in_progress','completed') OR arrived_at IS NOT NULL`,
       ],
       ix: [
         "status_schedule: trip_status, scheduled_start_at | trip_status NOT IN ('completed','cancelled','no_show')",
         'assignment: current_assignment_id | current_assignment_id IS NOT NULL',
+      ],
+      sql: [
+        `CREATE FUNCTION fn_check_trip_transition() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
+DECLARE
+  v_ok boolean;
+BEGIN
+  IF OLD.trip_status IN ('completed', 'cancelled', 'interrupted', 'no_show') THEN
+    IF (to_jsonb(NEW) - 'updated_at' - 'version') IS DISTINCT FROM (to_jsonb(OLD) - 'updated_at' - 'version') THEN
+      RAISE EXCEPTION 'trip % is % and can no longer change', OLD.id, OLD.trip_status USING ERRCODE = 'integrity_constraint_violation';
+    END IF;
+    RETURN NEW;
+  END IF;
+  IF NEW.trip_status = OLD.trip_status THEN
+    RETURN NEW;
+  END IF;
+  v_ok := CASE OLD.trip_status
+    WHEN 'scheduled' THEN NEW.trip_status IN ('driver_assigned', 'cancelled')
+    WHEN 'driver_assigned' THEN NEW.trip_status IN ('scheduled', 'driver_accepted', 'cancelled')
+    WHEN 'driver_accepted' THEN NEW.trip_status IN ('scheduled', 'driver_assigned', 'driver_en_route', 'cancelled')
+    WHEN 'driver_en_route' THEN NEW.trip_status IN ('scheduled', 'driver_assigned', 'driver_arrived', 'cancelled')
+    WHEN 'driver_arrived' THEN NEW.trip_status IN ('scheduled', 'driver_assigned', 'in_progress', 'cancelled', 'no_show')
+    WHEN 'in_progress' THEN NEW.trip_status IN ('completed', 'interrupted')
+    ELSE false
+  END;
+  IF NOT v_ok THEN
+    RAISE EXCEPTION 'trip % cannot move from % to %', OLD.id, OLD.trip_status, NEW.trip_status USING ERRCODE = 'integrity_constraint_violation';
+  END IF;
+  RETURN NEW;
+END
+$$`,
+        `CREATE TRIGGER trg_trips_transition BEFORE UPDATE ON trips FOR EACH ROW EXECUTE FUNCTION fn_check_trip_transition()`,
+        `CREATE FUNCTION fn_check_trip_assignment() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
+DECLARE
+  v_booking uuid;
+BEGIN
+  IF NEW.current_assignment_id IS NULL THEN
+    RETURN NEW;
+  END IF;
+  SELECT booking_id INTO v_booking FROM booking_assignments WHERE id = NEW.current_assignment_id;
+  IF v_booking IS DISTINCT FROM NEW.booking_id THEN
+    RAISE EXCEPTION 'assignment % does not belong to the booking of trip %', NEW.current_assignment_id, NEW.id USING ERRCODE = 'integrity_constraint_violation';
+  END IF;
+  RETURN NEW;
+END
+$$`,
+        `CREATE TRIGGER trg_trips_assignment_booking BEFORE INSERT OR UPDATE OF current_assignment_id, booking_id ON trips FOR EACH ROW EXECUTE FUNCTION fn_check_trip_assignment()`,
       ],
     },
     {

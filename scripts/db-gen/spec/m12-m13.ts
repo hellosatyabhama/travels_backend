@@ -541,7 +541,12 @@ export const m13: MigrationSpec = {
         'acknowledged_at timestamptz null',
         'safety_incident_id uuid null fk=safety_incidents',
       ],
-      ix: ["open: triggered_at | status IN ('triggered','acknowledged')", 'user_time: user_id, triggered_at DESC'],
+      ck: ["ack_complete: status = 'triggered' OR (acknowledged_by IS NOT NULL AND acknowledged_at IS NOT NULL)"],
+      ix: [
+        "open: triggered_at | status IN ('triggered','acknowledged')",
+        'user_time: user_id, triggered_at DESC',
+        "u:one_open_per_user_trip: user_id, COALESCE(trip_id, '00000000-0000-0000-0000-000000000000'::uuid) | status IN ('triggered','acknowledged')",
+      ],
     },
     {
       name: 'emergency_contacts', module: 'safety', kind: 'master', std: 'cud',

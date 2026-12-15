@@ -8,6 +8,7 @@ import { badRequest, minor, unprocessable } from '../../commercial/common';
 import { computeCancellation, hoursBefore, type FrozenRule } from './booking-calc';
 import { addHistory, mapBookingDbError, paidMinor } from './booking-support';
 import { BookingService } from './booking.service';
+import { closeOperationsForBooking } from '../../dispatch/dispatch-lifecycle';
 import type { AdminCancelBookingDto, CancelBookingDto } from './booking.dto';
 
 const OPEN = ['draft', 'pending_payment', 'awaiting_confirmation', 'confirmed'];
@@ -69,7 +70,8 @@ export class BookingCancellationService {
       const changes: any[] = returnedRows(await m.query(`UPDATE booking_change_requests SET status = 'cancelled', version = version + 1 WHERE booking_id = $1 AND status = ANY($2) RETURNING id`, [bookingId, PENDING_CHANGE]));
       for (const ch of changes) await m.query(`INSERT INTO booking_change_history (change_request_id, from_status, to_status, actor_type, actor_user_id, reason) VALUES ($1,NULL,'cancelled',$2,$3,'booking cancelled')`, [ch.id, actor.type, actor.userId]);
       await addHistory(m, bookingId, b.booking_status, 'cancelled', actor.type, actor.userId, detail ?? reasonCode, ctx.requestId);
-      const assignments = Number((await m.query(`SELECT count(*) AS n FROM booking_assignments WHERE booking_id = $1 AND status IN ('offered','accepted')`, [bookingId]))[0].n);
+      // Phase 15: offers and the trip are closed in this same transaction (a started trip refuses the cancellation: decision DX-09)
+      const assignments = (await closeOperationsForBooking(m, this.audit, bookingId, 'cancelled', actor, detail ?? reasonCode)).withdrawn;
       await this.audit.record(m, { action: 'booking.cancelled', actorUserId: actor.userId, entityType: 'booking', entityId: bookingId, reason: detail ?? reasonCode,
         before: { status: b.booking_status }, after: { status: 'cancelled', chargeMinor: minor(calc.chargeMinor), refundableMinor: minor(calc.refundableMinor), refundEligibility: calc.refundEligibility }, ctx });
       await this.audit.publish(m, 'booking.cancelled', 'booking', bookingId, {

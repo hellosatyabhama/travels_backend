@@ -22,3 +22,12 @@ Phase 13 delivers the **booking side**; Phase 14 must only call these internal c
 * On `booking.cancelled`, the event carries `openAssignments`; dispatch must withdraw offers and notify the driver (Phase 13 does not touch assignments or trips).
 * On `booking.rescheduled`, existing assignments overlapping the new window must be re-validated; the availability guard (`fn_check_assignment_eligibility`) already refuses overlaps.
 * A reservation can be moved to a specific vehicle without changing inventory counts.
+
+## Phase 15 outcome (implemented 2026-12-14; see `docs/dispatch/`)
+
+* **Cancellation.** `BookingCancellationService.cancelIn` now calls `closeOperationsForBooking(..., 'cancelled')` inside the booking transaction: live assignments become `withdrawn` (reason `booking_cancelled`), the trip becomes `cancelled`, the open dispatch request closes, with history, audit and `assignment.withdrawn` events. Cancellation is refused with `TRIP_IN_PROGRESS` while the trip is running. The `booking.cancelled` event still carries `openAssignments` for information.
+* **Rescheduling.** `BookingChangeService.applyChange` calls the same helper with `'rescheduled'` after the window changes: live assignments are withdrawn and the booking returns to the dispatch queue (the new window must be re-validated by a person; there is no automatic reassignment). Refused while the trip is in progress.
+* **Dispatch.** Readiness is computed from the booking, its allocations (the same "paid" sum as confirmation), its category reservation and pending changes. A payment that merely exists does not make a booking dispatchable.
+* **Reservation to vehicle.** Still not done: the category-level reservation is left untouched by assignment (inventory counts do not change when a driver and vehicle are assigned).
+* **Completion.** A completed trip sets the booking `completed` with `completed_at`; no money moves. Phase 18 reads `trip_completion_records`.
+* **Customer display.** `GET /v1/trips/booking/{bookingId}` shows the driver's first name and the vehicle after the driver accepts.

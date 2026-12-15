@@ -10,6 +10,7 @@ import { InventoryService } from '../inventory/inventory.service';
 import { computeReschedule, hoursBefore, type FrozenRule } from './booking-calc';
 import { assertOfferable, mapBookingDbError } from './booking-support';
 import { BookingService } from './booking.service';
+import { closeOperationsForBooking } from '../../dispatch/dispatch-lifecycle';
 import type { RescheduleBookingDto } from './booking.dto';
 
 const PENDING = ['quoted', 'pending_payment', 'pending_approval', 'approved'];
@@ -118,6 +119,8 @@ export class BookingChangeService {
     const delta = new Date(r.new_start_at).getTime() - new Date(r.original_start_at).getTime();
     await m.query(`UPDATE bookings SET scheduled_start_at = $2, scheduled_end_at = $3, version = version + 1 WHERE id = $1`, [b.id, r.new_start_at, r.new_end_at]);
     await m.query(`UPDATE booking_stops SET planned_at = planned_at + ($2::bigint * interval '1 millisecond') WHERE booking_id = $1 AND planned_at IS NOT NULL`, [b.id, delta]);
+    // Phase 15: a live assignment was made for the OLD window; it is withdrawn so the guards re-validate the new one (decision DX-19). A started trip refuses.
+    await closeOperationsForBooking(m, this.audit, b.id, 'rescheduled', actor, 'booking_rescheduled');
     if (BigInt(ch.amount_due_minor) > 0n)
       await m.query(`INSERT INTO booking_adjustments (booking_id, change_request_id, adjustment_type, amount_minor, currency, reason, created_by) VALUES ($1,$2,'penalty',$3,$4,'rescheduling fee',$5)`, [b.id, changeId, ch.amount_due_minor, b.currency, actor.userId]);
     await m.query(`UPDATE booking_change_requests SET status = 'applied', applied_at = now(), version = version + 1 WHERE id = $1`, [changeId]);

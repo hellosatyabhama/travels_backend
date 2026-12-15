@@ -156,6 +156,13 @@ export const envValidationSchema = Joi.object({
   PAYMENT_WORKER_ENABLED: Joi.boolean().default(false),
   PAYMENT_WORKER_INTERVAL_MINUTES: Joi.number().integer().min(1).max(60).default(5),
   PAYMENT_WORKER_BATCH: Joi.number().integer().min(1).max(500).default(50),
+  // Phase 15 dispatch and trips. No commercial default is invented: an unset acceptance window means offers never expire on their own.
+  ASSIGNMENT_ACCEPT_WINDOW_MINUTES: Joi.number().integer().min(1).max(10080).optional(),
+  ASSIGNMENT_EXPIRY_WORKER_ENABLED: Joi.boolean().default(false),
+  DISPATCH_REQUIRE_FULL_PAYMENT: Joi.boolean().default(false),
+  PICKUP_OTP_KEY: Joi.string().min(32).optional(),
+  PICKUP_OTP_TTL_MINUTES: Joi.number().integer().min(1).max(1440).default(60),
+  PICKUP_OTP_MAX_ATTEMPTS: Joi.number().integer().min(1).max(20).default(5),
   PAYMENT_RECONCILIATION_ENABLED: Joi.boolean().default(false),
   PAYMENT_RECONCILIATION_PAGE_SIZE: Joi.number().integer().min(10).max(100).default(100),
   PAYMENT_RECONCILIATION_MAX_PAGES: Joi.number().integer().min(1).max(200).default(20),

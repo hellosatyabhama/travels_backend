@@ -34,6 +34,18 @@ export class Trip {
   @Column({ name: 'pin_attempts', type: 'smallint' })
   pinAttempts: number;
 
+  @Column({ name: 'pin_generation', type: 'integer' })
+  pinGeneration: number;
+
+  @Column({ name: 'pin_issued_at', type: 'timestamptz', nullable: true })
+  pinIssuedAt: Date | null;
+
+  @Column({ name: 'pin_expires_at', type: 'timestamptz', nullable: true })
+  pinExpiresAt: Date | null;
+
+  @Column({ name: 'pin_verified_at', type: 'timestamptz', nullable: true })
+  pinVerifiedAt: Date | null;
+
   @Column({ name: 'scheduled_start_at', type: 'timestamptz' })
   scheduledStartAt: Date;
 

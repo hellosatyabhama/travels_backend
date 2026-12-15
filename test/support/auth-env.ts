@@ -42,3 +42,4 @@ process.env.PAYMENT_PROVIDER = 'test';
 
 // Automated tests use their own queue namespace so a stray process on the shared Redis can never consume their jobs.
 process.env.QUEUE_PREFIX = 'sb-travels-e2e';
+process.env.PICKUP_OTP_KEY = 'test-only-pickup-otp-key-0123456789abcdef0123456789';
