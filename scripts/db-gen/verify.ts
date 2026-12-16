@@ -61,6 +61,8 @@ export function expectedFromSpec() {
       if (spec.appendOnly) triggers.add(`trg_${t}_append_only`);
       if (spec.noDelete) triggers.add(`trg_${t}_no_delete`);
       for (const s of spec.sql ?? []) for (const n of names([s], /CREATE (?:CONSTRAINT )?TRIGGER (\w+)/g)) triggers.add(n);
+      // constraints added by hand-written DDL in the spec (for example composite foreign keys the column DSL cannot express)
+      for (const s of spec.sql ?? []) for (const n of names([s], /ADD CONSTRAINT (\w+)/g)) constraints.add(n);
       tables.set(t, { columns, constraints, indexes, triggers });
     }
     for (const src of mig.post ?? []) {

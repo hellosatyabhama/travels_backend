@@ -286,7 +286,7 @@ Driver+vehicle assignment history per booking. Overlapping active assignments ar
 - `ex_booking_assignments_driver_no_overlap` (exclusion): `EXCLUDE USING gist (driver_id WITH =, period WITH &&) WHERE ((status = ANY (ARRAY['offered'::text, 'accepted'::text])))`
 - `ex_booking_assignments_vehicle_no_overlap` (exclusion): `EXCLUDE USING gist (vehicle_id WITH =, period WITH &&) WHERE ((status = ANY (ARRAY['offered'::text, 'accepted'::text])))`
 
-**Triggers:** `trg_booking_assignments_eligibility`, `trg_booking_assignments_updated_at`
+**Triggers:** `trg_booking_assignments_eligibility`, `trg_booking_assignments_transition`, `trg_booking_assignments_updated_at`
 
 ## `booking_cancellations`
 
@@ -1282,47 +1282,68 @@ Per-trip driver earning snapshot; unique per (driver, trip, bill version) so rep
 
 ## `driver_location_latest`
 
-Latest known location per driver (upserted). Supports nearest-driver spatial queries.
+Latest accepted location per driver while a tracking session is active (upserted in event order, deleted when the session ends). Supports nearest-driver spatial queries.
 
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
 | driver_id | uuid | no |  | PK; FK to driver_profiles |
-| trip_id | uuid | yes |  | FK to trips |
+| trip_id | uuid | no |  | FK to trips |
 | location | geometry | no |  |  |
 | accuracy_m | numeric | yes |  |  |
 | speed_mps | numeric | yes |  |  |
 | heading_deg | numeric | yes |  |  |
 | recorded_at | timestamptz | no |  |  |
 | received_at | timestamptz | no | now() |  |
+| tracking_session_id | uuid | no |  | FK to tracking_sessions |
+| assignment_id | uuid | no |  |  |
+| vehicle_id | uuid | no |  |  |
+| event_id | uuid | no |  |  |
+| client_sequence | int8 | no |  |  |
 
 **Constraints**
 
+- `ck_driver_location_latest_client_sequence_nonneg` (check): `CHECK ((client_sequence >= 0))`
 - `ck_driver_location_latest_heading_range` (check): `CHECK (((heading_deg IS NULL) OR ((heading_deg >= (0)::numeric) AND (heading_deg < (360)::numeric))))`
 - `ck_driver_location_latest_location_fmt` (check): `CHECK ((((st_x(location) >= ('-180'::integer)::double precision) AND (st_x(location) <= (180)::double precision)) AND ((st_y(location) >= ('-90'::integer)::double precision) AND (st_y(location) <= (90)::double precision))))`
+- `ck_driver_location_latest_location_not_empty` (check): `CHECK ((NOT st_isempty(location)))`
 
 ## `driver_locations`
 
-High-volume location history, range-partitioned monthly by recorded_at (retention by dropping partitions).
+High-volume location history, range-partitioned monthly by recorded_at. Every point names its tracking session, trip, driver, assignment and vehicle; retention is a separate, not yet approved, operation.
 
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
 | id | uuid | no | gen_random_uuid() | PK |
 | recorded_at | timestamptz | no |  | PK |
 | driver_id | uuid | no |  | FK to driver_profiles |
-| trip_id | uuid | yes |  | FK to trips |
-| tracking_session_id | uuid | yes |  | FK to tracking_sessions |
+| trip_id | uuid | no |  | FK to trips |
+| tracking_session_id | uuid | no |  | FK to tracking_sessions |
 | location | geometry | no |  |  |
 | accuracy_m | numeric | yes |  |  |
 | speed_mps | numeric | yes |  |  |
 | heading_deg | numeric | yes |  |  |
 | received_at | timestamptz | no | now() |  |
+| assignment_id | uuid | no |  |  |
+| vehicle_id | uuid | no |  |  |
+| client_event_id | varchar(64) | no |  |  |
+| client_sequence | int8 | no |  |  |
+| altitude_m | numeric | yes |  |  |
+| source | text | no | 'unknown'::text |  |
+| quality_flags | _text | no | '{}'::text[] |  |
 
 **Constraints**
 
 - `ck_driver_locations_accuracy_nonneg` (check): `CHECK (((accuracy_m IS NULL) OR (accuracy_m >= (0)::numeric)))`
+- `ck_driver_locations_altitude_range` (check): `CHECK (((altitude_m IS NULL) OR ((altitude_m >= ('-500'::integer)::numeric) AND (altitude_m <= (20000)::numeric))))`
+- `ck_driver_locations_client_sequence_nonneg` (check): `CHECK ((client_sequence >= 0))`
+- `ck_driver_locations_event_id_format` (check): `CHECK (((client_event_id)::text ~ '^[A-Za-z0-9_-]{8,64}$'::text))`
 - `ck_driver_locations_heading_range` (check): `CHECK (((heading_deg IS NULL) OR ((heading_deg >= (0)::numeric) AND (heading_deg < (360)::numeric))))`
 - `ck_driver_locations_location_fmt` (check): `CHECK ((((st_x(location) >= ('-180'::integer)::double precision) AND (st_x(location) <= (180)::double precision)) AND ((st_y(location) >= ('-90'::integer)::double precision) AND (st_y(location) <= (90)::double precision))))`
+- `ck_driver_locations_location_not_empty` (check): `CHECK ((NOT st_isempty(location)))`
+- `ck_driver_locations_source` (check): `CHECK ((source = ANY (ARRAY['gps'::text, 'fused'::text, 'network'::text, 'unknown'::text])))`
 - `ck_driver_locations_speed_nonneg` (check): `CHECK (((speed_mps IS NULL) OR (speed_mps >= (0)::numeric)))`
+
+**Triggers:** `trg_driver_locations_event_guard`
 
 ## `driver_profiles`
 
@@ -2356,6 +2377,42 @@ Individual attempts to pay an order (retries, method switches).
 
 **Triggers:** `trg_payment_attempts_updated_at`
 
+## `payment_exceptions`
+
+Phase 14: cases for money that could not be applied normally (late, excess, duplicate, mismatched or unsettled captures). Never deleted; closing needs a reason.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| id | uuid | no | gen_random_uuid() | PK |
+| booking_id | uuid | no |  | FK to bookings |
+| payment_order_id | uuid | yes |  | FK to payment_orders |
+| payment_transaction_id | uuid | yes |  | FK to payment_transactions |
+| change_request_id | uuid | yes |  | FK to booking_change_requests |
+| kind | text | no |  |  |
+| status | text | no | 'open'::text |  |
+| amount_minor | int8 | no |  |  |
+| currency | bpchar(3) | no | 'INR'::bpchar |  |
+| reason_code | varchar(60) | no |  |  |
+| detail | jsonb | no | '{}'::jsonb |  |
+| resolution | text | yes |  |  |
+| resolution_note | text | yes |  |  |
+| resolved_by | uuid | yes |  | FK to users |
+| resolved_at | timestamptz | yes |  |  |
+| created_at | timestamptz | no | now() |  |
+| updated_at | timestamptz | no | now() |  |
+| version | int4 | no | 1 |  |
+
+**Constraints**
+
+- `ck_payment_exceptions_amount_minor_pos` (check): `CHECK ((amount_minor > 0))`
+- `ck_payment_exceptions_currency_fmt` (check): `CHECK ((currency ~ '^[A-Z]{3}$'::text))`
+- `ck_payment_exceptions_kind` (check): `CHECK ((kind = ANY (ARRAY['late_payment'::text, 'booking_not_payable'::text, 'excess_payment'::text, 'duplicate_payment'::text, 'amount_mismatch'::text, 'currency_mismatch'::text, 'change_not_applicable'::text, 'settlement_failed'::text, 'status_conflict'::text, 'refund_mismatch'::text])))`
+- `ck_payment_exceptions_resolution` (check): `CHECK (((resolution IS NULL) OR (resolution = ANY (ARRAY['refunded'::text, 'settled'::text, 'accepted'::text]))))`
+- `ck_payment_exceptions_resolved_complete` (check): `CHECK (((status <> 'resolved'::text) OR ((resolution IS NOT NULL) AND (resolution_note IS NOT NULL) AND (resolved_by IS NOT NULL) AND (resolved_at IS NOT NULL))))`
+- `ck_payment_exceptions_status` (check): `CHECK ((status = ANY (ARRAY['open'::text, 'refund_requested'::text, 'resolved'::text])))`
+
+**Triggers:** `trg_payment_exceptions_guard`, `trg_payment_exceptions_immutable`, `trg_payment_exceptions_no_delete`, `trg_payment_exceptions_updated_at`
+
 ## `payment_orders`
 
 Provider-agnostic payment intent for a booking (or change request).
@@ -2385,7 +2442,7 @@ Provider-agnostic payment intent for a booking (or change request).
 - `ck_payment_orders_purpose` (check): `CHECK ((purpose = ANY (ARRAY['advance'::text, 'full'::text, 'balance'::text, 'change'::text, 'cancellation_charge'::text])))`
 - `ck_payment_orders_status` (check): `CHECK ((status = ANY (ARRAY['created'::text, 'pending'::text, 'partially_paid'::text, 'paid'::text, 'failed'::text, 'expired'::text, 'cancelled'::text])))`
 
-**Triggers:** `trg_payment_orders_updated_at`
+**Triggers:** `trg_payment_orders_immutable`, `trg_payment_orders_transition`, `trg_payment_orders_updated_at`
 
 ## `payment_reconciliations`
 
@@ -2465,7 +2522,7 @@ Money movements with explicit direction. Never deleted.
 - `ck_payment_transactions_status` (check): `CHECK ((status = ANY (ARRAY['pending'::text, 'succeeded'::text, 'failed'::text, 'reversed'::text])))`
 - `ck_payment_transactions_transaction_type` (check): `CHECK ((transaction_type = ANY (ARRAY['authorization'::text, 'capture'::text, 'void'::text, 'chargeback'::text, 'settlement'::text])))`
 
-**Triggers:** `trg_payment_transactions_no_delete`, `trg_payment_transactions_updated_at`
+**Triggers:** `trg_payment_transactions_immutable`, `trg_payment_transactions_no_delete`, `trg_payment_transactions_transition`, `trg_payment_transactions_updated_at`
 
 ## `payout_accounts`
 
@@ -2974,6 +3031,7 @@ Per-reference reconciliation outcomes.
 | notes | text | yes |  |  |
 | created_at | timestamptz | no | now() |  |
 | updated_at | timestamptz | no | now() |  |
+| reason_code | varchar(60) | yes |  |  |
 
 **Constraints**
 
@@ -3056,7 +3114,7 @@ Provider-side refund executions (outbound).
 - `ck_refund_transactions_direction_outbound` (check): `CHECK ((direction = 'outbound'::text))`
 - `ck_refund_transactions_status` (check): `CHECK ((status = ANY (ARRAY['pending'::text, 'succeeded'::text, 'failed'::text])))`
 
-**Triggers:** `trg_refund_transactions_limit`, `trg_refund_transactions_no_delete`, `trg_refund_transactions_updated_at`
+**Triggers:** `trg_refund_transactions_immutable`, `trg_refund_transactions_limit`, `trg_refund_transactions_no_delete`, `trg_refund_transactions_transition`, `trg_refund_transactions_updated_at`
 
 ## `refunds`
 
@@ -3089,7 +3147,7 @@ Refund requests against a captured transaction; over-refund is blocked by a lock
 - `ck_refunds_currency_fmt` (check): `CHECK ((currency ~ '^[A-Z]{3}$'::text))`
 - `ck_refunds_status` (check): `CHECK ((status = ANY (ARRAY['requested'::text, 'approved'::text, 'rejected'::text, 'processing'::text, 'succeeded'::text, 'failed'::text])))`
 
-**Triggers:** `trg_refunds_limit`, `trg_refunds_no_delete`, `trg_refunds_updated_at`
+**Triggers:** `trg_refunds_immutable`, `trg_refunds_limit`, `trg_refunds_no_delete`, `trg_refunds_transition`, `trg_refunds_updated_at`
 
 ## `rescheduling_policy_rules`
 
@@ -3514,6 +3572,7 @@ SOS triggers with location snapshot. Response workflow is operational, not guara
 
 **Constraints**
 
+- `ck_sos_alerts_ack_complete` (check): `CHECK (((status = 'triggered'::text) OR ((acknowledged_by IS NOT NULL) AND (acknowledged_at IS NOT NULL))))`
 - `ck_sos_alerts_location_fmt` (check): `CHECK ((((st_x(location) >= ('-180'::integer)::double precision) AND (st_x(location) <= (180)::double precision)) AND ((st_y(location) >= ('-90'::integer)::double precision) AND (st_y(location) <= (90)::double precision))))`
 - `ck_sos_alerts_status` (check): `CHECK ((status = ANY (ARRAY['triggered'::text, 'acknowledged'::text, 'resolved'::text, 'false_alarm'::text])))`
 
@@ -3934,7 +3993,7 @@ Configurable tax rates with effective dating. No rates are seeded (tax treatment
 
 ## `tracking_sessions`
 
-Defined period during which a driver shares location for a trip.
+Defined period during which a driver shares location for one trip, bound to the driver, trip, accepted assignment, vehicle and the consent evidence (Phase 16).
 
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
@@ -3948,13 +4007,25 @@ Defined period during which a driver shares location for a trip.
 | ended_at | timestamptz | yes |  |  |
 | created_at | timestamptz | no | now() |  |
 | updated_at | timestamptz | no | now() |  |
+| assignment_id | uuid | no |  | FK to booking_assignments |
+| vehicle_id | uuid | no |  | FK to vehicles |
+| legal_document_id | uuid | no |  | FK to legal_documents |
+| consent_record_id | uuid | no |  | FK to consent_records |
+| resumed_from_session_id | uuid | yes |  | FK to tracking_sessions |
+| ended_reason | text | yes |  |  |
+| ended_note | varchar(500) | yes |  |  |
+| ended_by | uuid | yes |  | FK to users |
 
 **Constraints**
 
 - `ck_tracking_sessions_ended_after_started` (check): `CHECK (((ended_at IS NULL) OR (ended_at >= started_at)))`
+- `ck_tracking_sessions_ended_consistent` (check): `CHECK (((status = 'ended'::text) = ((ended_at IS NOT NULL) AND (ended_reason IS NOT NULL))))`
+- `ck_tracking_sessions_ended_note_required` (check): `CHECK (((ended_reason IS NULL) OR (ended_reason <> ALL (ARRAY['privacy_stop'::text, 'consent_withdrawn'::text, 'operator_closed'::text])) OR (ended_note IS NOT NULL)))`
+- `ck_tracking_sessions_ended_reason` (check): `CHECK ((ended_reason = ANY (ARRAY['privacy_stop'::text, 'consent_withdrawn'::text, 'trip_completed'::text, 'trip_cancelled'::text, 'trip_interrupted'::text, 'trip_no_show'::text, 'assignment_withdrawn'::text, 'assignment_replaced'::text, 'booking_cancelled'::text, 'booking_rescheduled'::text, 'session_revoked'::text, 'operator_closed'::text])))`
+- `ck_tracking_sessions_no_self_resume` (check): `CHECK (((resumed_from_session_id IS NULL) OR (resumed_from_session_id <> id)))`
 - `ck_tracking_sessions_status` (check): `CHECK ((status = ANY (ARRAY['active'::text, 'paused'::text, 'ended'::text])))`
 
-**Triggers:** `trg_tracking_sessions_updated_at`
+**Triggers:** `trg_tracking_sessions_guard`, `trg_tracking_sessions_transition`, `trg_tracking_sessions_updated_at`
 
 ## `travel_packages`
 
@@ -4147,20 +4218,29 @@ Trip execution aggregate, independent of booking and payment state. One per book
 | created_at | timestamptz | no | now() |  |
 | updated_at | timestamptz | no | now() |  |
 | version | int4 | no | 1 |  |
+| pin_generation | int4 | no | 0 |  |
+| pin_issued_at | timestamptz | yes |  |  |
+| pin_expires_at | timestamptz | yes |  |  |
+| pin_verified_at | timestamptz | yes |  |  |
 
 **Constraints**
 
+- `ck_trips_arrived_has_time` (check): `CHECK (((trip_status <> ALL (ARRAY['driver_arrived'::text, 'in_progress'::text, 'completed'::text])) OR (arrived_at IS NOT NULL)))`
 - `ck_trips_completed_has_times` (check): `CHECK (((trip_status <> 'completed'::text) OR ((started_at IS NOT NULL) AND (ended_at IS NOT NULL))))`
 - `ck_trips_ended_after_started` (check): `CHECK (((ended_at IS NULL) OR (started_at IS NULL) OR (ended_at >= started_at)))`
 - `ck_trips_odometer_order` (check): `CHECK (((odometer_end_km IS NULL) OR (odometer_start_km IS NULL) OR (odometer_end_km >= odometer_start_km)))`
 - `ck_trips_pin_attempts_nonneg` (check): `CHECK ((pin_attempts >= 0))`
+- `ck_trips_pin_generation_nonneg` (check): `CHECK ((pin_generation >= 0))`
+- `ck_trips_pin_issued_complete` (check): `CHECK (((start_pin_hash IS NULL) OR ((pin_issued_at IS NOT NULL) AND (pin_expires_at IS NOT NULL))))`
+- `ck_trips_pin_window` (check): `CHECK (((pin_issued_at IS NULL) OR (pin_expires_at IS NULL) OR (pin_expires_at > pin_issued_at)))`
 - `ck_trips_schedule_order` (check): `CHECK ((scheduled_end_at > scheduled_start_at))`
 - `ck_trips_start_pin_hash_fmt` (check): `CHECK ((start_pin_hash ~ '^[0-9a-f]{64}$'::text))`
 - `ck_trips_started_has_time` (check): `CHECK (((trip_status <> ALL (ARRAY['in_progress'::text, 'completed'::text])) OR (started_at IS NOT NULL)))`
+- `ck_trips_started_verified` (check): `CHECK (((trip_status <> ALL (ARRAY['in_progress'::text, 'completed'::text])) OR (pin_verified_at IS NOT NULL)))`
 - `ck_trips_trip_status` (check): `CHECK ((trip_status = ANY (ARRAY['scheduled'::text, 'driver_assigned'::text, 'driver_accepted'::text, 'driver_en_route'::text, 'driver_arrived'::text, 'in_progress'::text, 'completed'::text, 'cancelled'::text, 'interrupted'::text, 'no_show'::text])))`
 - `ck_trips_waiting_minutes_nonneg` (check): `CHECK ((waiting_minutes >= 0))`
 
-**Triggers:** `trg_trips_updated_at`
+**Triggers:** `trg_trips_assignment_booking`, `trg_trips_transition`, `trg_trips_updated_at`
 
 ## `user_credentials`
 

@@ -50,6 +50,9 @@ export async function readyBooking(ctx: TestCtx, cust: Cust, o: { startInHours?:
     const fac = new DbFactory(m);
     const quote = await fac.quote({ userId: cust.userId, passengers: o.passengers, categoryId: o.categoryId });
     const bookingId = await fac.booking({ customerId: cust.customerId, quote, passengers: o.passengers });
+    // The factory publishes a cancellation policy for every quote and never retires it. Left in force they pile up in the e2e database shared by a run, and any later suite
+    // that publishes or uses a policy through the API then fails with CANCELLATION_POLICY_AMBIGUOUS (a correct production guard). The booking keeps its own frozen reference.
+    await m.query(`UPDATE policy_versions SET status = 'retired', effective_until = GREATEST(now(), effective_from + interval '1 millisecond') WHERE id = $1`, [quote.policyVersionId]);
     if (o.startInHours !== undefined) {
       const s = new Date(Date.now() + o.startInHours * H).toISOString(); const e = new Date(Date.now() + (o.startInHours + 4) * H).toISOString();
       await m.query(`UPDATE bookings SET scheduled_start_at = $2, scheduled_end_at = $3 WHERE id = $1`, [bookingId, s, e]);

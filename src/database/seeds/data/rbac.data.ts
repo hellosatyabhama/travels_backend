@@ -56,7 +56,7 @@ export const PERMISSIONS: { resource: string; action: string; description?: stri
   ...p('dispatch', 'read', 'assign', 'reassign'),
   ...p('assignments', 'respond'),
   ...p('trips', 'read', 'manage', 'execute'),
-  ...p('tracking', 'read', 'share'),
+  ...p('tracking', 'read', 'share', 'history', 'manage'),
   ...p('invoices', 'read', 'issue', 'credit_note'),
   ...p('earnings', 'read', 'read_own', 'manage'),
   ...p('payouts', 'read', 'request', 'approve'),
@@ -86,7 +86,7 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
   OPERATIONS: list(`
     catalogue:read customers:read quotes:read bookings:read bookings:create_on_behalf bookings:update bookings:cancel bookings:confirm
     booking_changes:approve inventory:read inventory:manage payments:read refunds:read dispatch:read dispatch:assign dispatch:reassign
-    trips:read trips:manage tracking:read availability:manage vehicles:read vehicles:manage vehicles:approve drivers:read drivers:manage drivers:approve fleet:read fleet:approve
+    trips:read trips:manage tracking:read tracking:history tracking:manage availability:manage vehicles:read vehicles:manage vehicles:approve drivers:read drivers:manage drivers:approve fleet:read fleet:approve
     documents:review support:read safety:read safety:respond enquiries:read enquiries:manage reports:read uploads:read
   `),
   DISPATCHER: list(`

@@ -1,17 +1,17 @@
 {
-  "tables": 169,
-  "columns": 1965,
-  "primaryKeys": 170,
-  "foreignKeys": 388,
+  "tables": 170,
+  "columns": 2008,
+  "primaryKeys": 171,
+  "foreignKeys": 402,
   "uniqueConstraints": 0,
-  "uniqueIndexes": 142,
-  "checks": 627,
+  "uniqueIndexes": 147,
+  "checks": 650,
   "exclusions": 16,
-  "indexes": 714,
+  "indexes": 732,
   "spatialIndexes": 8,
-  "triggers": 206,
-  "functions": 45,
-  "migrations": 39,
+  "triggers": 224,
+  "functions": 60,
+  "migrations": 43,
   "domains": 14,
   "migrationsApplied": [
     "CreateOutboxEvents1795960800000",
@@ -52,6 +52,10 @@
     "StandingAssignmentsGuard1796003600000",
     "AssignmentAvailabilityGuard1796003700000",
     "CommercialCatalogue1796003800000",
-    "BookingGuards1796003900000"
+    "BookingGuards1796003900000",
+    "PaymentsIntegrity1796004000000",
+    "PaymentExceptionCurrencyCheck1796004100000",
+    "DispatchOperations1796004200000",
+    "TrackingOperations1796004300000"
   ]
 }

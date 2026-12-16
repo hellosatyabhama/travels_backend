@@ -1,6 +1,6 @@
 # Entity inventory
 
-_Generated from the live schema by `npm run db:docs`. 169 tables._
+_Generated from the live schema by `npm run db:docs`. 170 tables._
 
 | Table | Domain | Kind | Columns | FKs | Description |
 |---|---|---|---|---|---|
@@ -51,8 +51,8 @@ _Generated from the live schema by `npm run db:docs`. 169 tables._
 | `driver_availability` | fleet | configuration | 10 | 1 | Recurring weekly working windows in local (Asia/Kolkata) time. Overnight windows are split. |
 | `driver_documents` | fleet | master | 15 | 4 | Driver documents (licence, ID, police verification ...). |
 | `driver_earnings` | billing | transactional | 16 | 4 | Per-trip driver earning snapshot; unique per (driver, trip, bill version) so repeated completion cannot duplicate earnings. |
-| `driver_location_latest` | trips | transactional | 8 | 2 | Latest known location per driver (upserted). Supports nearest-driver spatial queries. |
-| `driver_locations` | trips | event | 10 | 3 | High-volume location history, range-partitioned monthly by recorded_at (retention by dropping partitions). |
+| `driver_location_latest` | trips | transactional | 13 | 4 | Latest accepted location per driver while a tracking session is active (upserted in event order, deleted when the session ends). Supports nearest-driver spatial queries. |
+| `driver_locations` | trips | event | 17 | 4 | High-volume location history, range-partitioned monthly by recorded_at. Every point names its tracking session, trip, driver, assignment and vehicle; retention is a separate, not yet approved, operation. |
 | `driver_profiles` | fleet | master | 22 | 4 | Driver domain profile. Approval/eligibility is independent of authentication status. |
 | `driver_status_history` | fleet | historical | 8 | 2 | Append-only driver approval/eligibility transitions. |
 | `driver_vehicle_assignments` | fleet | association | 10 | 3 | Standing driver-to-vehicle assignments. No overlapping active assignment per driver or vehicle. |
@@ -93,6 +93,7 @@ _Generated from the live schema by `npm run db:docs`. 169 tables._
 | `password_reset_tokens` | identity | transactional | 7 | 1 | Hashed single-use password reset tokens. |
 | `payment_allocations` | payments | transactional | 7 | 2 | Allocation of a captured payment to a booking. One allocation per transaction makes duplicate callbacks harmless (AC-05). |
 | `payment_attempts` | payments | transactional | 15 | 1 | Individual attempts to pay an order (retries, method switches). |
+| `payment_exceptions` | payments | transactional | 18 | 5 | Phase 14: cases for money that could not be applied normally (late, excess, duplicate, mismatched or unsettled captures). Never deleted; closing needs a reason. |
 | `payment_orders` | payments | transactional | 15 | 3 | Provider-agnostic payment intent for a booking (or change request). |
 | `payment_reconciliations` | payments | transactional | 11 | 1 | Reconciliation runs against provider settlement reports. |
 | `payment_status_history` | payments | historical | 8 | 2 | Append-only payment order status transitions. |
@@ -114,7 +115,7 @@ _Generated from the live schema by `npm run db:docs`. 169 tables._
 | `quote_items` | quotations | transactional | 9 | 1 | Trip legs / days priced inside a quote. |
 | `quote_stops` | quotations | transactional | 9 | 2 | Pick-up, intermediate, drop and return stops frozen with the quote. |
 | `quotes` | quotations | transactional | 33 | 11 | Immutable priced offer. Reproducible from tariff/policy versions and the pricing snapshot. |
-| `reconciliation_items` | payments | transactional | 13 | 4 | Per-reference reconciliation outcomes. |
+| `reconciliation_items` | payments | transactional | 14 | 4 | Per-reference reconciliation outcomes. |
 | `refresh_tokens` | identity | transactional | 12 | 3 | Rotating refresh tokens (SHA-256 hash only). Reuse of a rotated token is detected via used_at. |
 | `refund_status_history` | payments | historical | 8 | 2 | Append-only refund status transitions. |
 | `refund_transactions` | payments | transactional | 14 | 1 | Provider-side refund executions (outbound). |
@@ -151,14 +152,14 @@ _Generated from the live schema by `npm run db:docs`. 169 tables._
 | `tariff_rules` | pricing | configuration | 16 | 2 | Conditional adjustments attached to a tariff version (peak, time-of-day, date-range, slabs). |
 | `tariff_versions` | pricing | configuration | 32 | 2 | Immutable-once-published tariff parameters. Quotes/bookings keep the version they accepted. |
 | `tax_rates` | pricing | configuration | 12 | 0 | Configurable tax rates with effective dating. No rates are seeded (tax treatment requires accounting confirmation). |
-| `tracking_sessions` | trips | transactional | 10 | 2 | Defined period during which a driver shares location for a trip. |
+| `tracking_sessions` | trips | transactional | 18 | 8 | Defined period during which a driver shares location for one trip, bound to the driver, trip, accepted assignment, vehicle and the consent evidence (Phase 16). |
 | `travel_packages` | catalogue | master | 17 | 3 | Configurable travel packages (e.g. hourly rental, multi-day). No price: pricing lives in tariffs. |
 | `trip_completion_records` | trips | historical | 13 | 2 | Final trip outcome. Unique per trip; completion idempotency key prevents duplicate completion. |
 | `trip_events` | trips | event | 10 | 2 | Append-only trip event log. (driver_id, client_event_id) dedupes offline replays. |
 | `trip_expenses` | trips | transactional | 13 | 4 | Additional charges recorded during a trip (tolls, parking, permits, waiting ...). |
 | `trip_status_history` | trips | historical | 8 | 2 | Append-only trip status transitions. |
 | `trip_stops` | trips | transactional | 11 | 2 | Actual stop execution (arrival / departure / waiting) per planned booking stop. |
-| `trips` | trips | transactional | 21 | 2 | Trip execution aggregate, independent of booking and payment state. One per booking. |
+| `trips` | trips | transactional | 25 | 2 | Trip execution aggregate, independent of booking and payment state. One per booking. |
 | `user_credentials` | identity | master | 9 | 1 | Argon2id password hash per user. Absent for Google-only accounts. |
 | `user_mfa` | identity | master | 9 | 1 | TOTP enrolment. Secret is stored encrypted with a versioned key; never plaintext. |
 | `user_roles` | identity | association | 9 | 5 | Role assignments. Partner-scoped roles carry partner_id (FK added in cross-domain migration). |

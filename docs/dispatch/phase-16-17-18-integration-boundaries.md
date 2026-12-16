@@ -5,7 +5,7 @@ Phase 15 builds the operational record. It sends nothing, tracks nothing and pay
 ## Phase 16: live tracking
 | Phase 15 provides | Phase 16 must add |
 |---|---|
-| `trips` with a server-owned lifecycle; `driver_en_route`, `driver_arrived`, `in_progress` mark when tracking is meaningful | location ingestion, storage and retention; the existing `trip_location_points` style tables are untouched by Phase 15 |
+| `trips` with a server-owned lifecycle; `driver_en_route`, `driver_arrived`, `in_progress` mark when tracking is meaningful | location ingestion, storage and retention. The existing tables are `tracking_sessions`, `driver_locations` (monthly partitions by `recorded_at`) and `driver_location_latest`; Phase 15 does not touch them. (An earlier version of this file named a `trip_location_points` table: **no such table exists**.) Phase 16 design: `docs/tracking/` |
 | `safety_incidents.location` accepts one explicit snapshot sent by the reporter | attaching the latest tracked point to an incident, if a policy allows it |
 | `trip_events` ledger | route deviation and geofence events (not implemented: DX-02) |
 | Candidate matching ignores distance | nearest-driver ranking, if the business approves it |

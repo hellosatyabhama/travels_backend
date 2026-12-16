@@ -14,6 +14,8 @@ export async function closeOperationsForBooking(
 ): Promise<{ withdrawn: number; tripCancelled: boolean }> {
   const trip = (await m.query(`SELECT id, trip_status FROM trips WHERE booking_id = $1 FOR UPDATE`, [bookingId]))[0];
   if (trip?.trip_status === 'in_progress') throw conflictErr('TRIP_IN_PROGRESS', 'the trip has already started; the booking can no longer be changed here');
+  // Phase 16: live location sharing ends in THIS transaction with the precise reason (the database triggers would end it anyway, with a generic one). Tracking never outlives the booking change.
+  if (trip) await m.query(`SELECT fn_end_tracking_sessions($1, $2, $3, NULL)`, [trip.id, kind === 'cancelled' ? 'booking_cancelled' : 'booking_rescheduled', actor.userId]);
   const live: any[] = await m.query(`SELECT id, status, driver_id, vehicle_id, dispatch_request_id FROM booking_assignments WHERE booking_id = $1 AND status = ANY($2) FOR UPDATE`, [bookingId, LIVE_ASSIGNMENT]);
   for (const a of live) {
     await m.query(`UPDATE booking_assignments SET status = 'withdrawn', reassignment_reason = $2 WHERE id = $1`, [a.id, reason]);

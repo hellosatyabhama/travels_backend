@@ -8,7 +8,7 @@ import { OutboxService } from '../../infrastructure/outbox/outbox.service';
 /** Stable audit action names. Later fleet batches extend this union (vehicle.*, driver.*, document.*). */
 export type FleetAuditAction =
   | `commercial.${string}` | `booking.${string}` | `payment.${string}` | `refund.${string}` | `reconciliation.${string}`
-  | `dispatch.${string}` | `assignment.${string}` | `trip.${string}` | `support.${string}` | `safety.${string}`
+  | `dispatch.${string}` | `tracking.${string}` | `assignment.${string}` | `trip.${string}` | `support.${string}` | `safety.${string}`
   | 'fleet.partner.created' | 'fleet.partner.updated' | 'fleet.partner.viewed'
   | 'fleet.partner.approved' | 'fleet.partner.rejected' | 'fleet.partner.suspended'
   | 'fleet.partner.reinstated' | 'fleet.partner.activated' | 'fleet.partner.deactivated'

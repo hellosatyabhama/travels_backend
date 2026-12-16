@@ -39,7 +39,7 @@ import { TokenService } from './tokens/token.service';
 // @db-gen:manual - hand-maintained (generator only verifies the entity list below).
 @Module({
   imports: [TypeOrmModule.forFeature([UserMfa, MfaRecoveryCode, MfaResetEvent, AuthenticationEvent]), JwtModule.register({})],
-  exports: [TypeOrmModule, AuthConfig, AuthorizationService, PartnerAccessService, AuthAuditService, PasswordService, SessionService, AccountService, SecretBoxService, AuthMailQueue],
+  exports: [TypeOrmModule, AuthConfig, TokenService, AuthorizationService, PartnerAccessService, AuthAuditService, PasswordService, SessionService, AccountService, SecretBoxService, AuthMailQueue],
   controllers: [AuthController, SessionsAuthController, IdentitiesController, MfaController, AdminAuthController],
   providers: [
     AuthConfig, SecretBoxService, JwtKeyService, TokenService, PasswordService, AuthAuditService, AuthRateLimiter,

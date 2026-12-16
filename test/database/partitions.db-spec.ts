@@ -1,6 +1,7 @@
 import { DataSource } from 'typeorm';
 import { createTestDataSource } from './support/test-db';
 import { dbError, inTx, q } from './support/helpers';
+import { insertPoint, startSession, trackedTrip } from './support/tracking';
 
 describe('driver_locations partitioning', () => {
   let ds: DataSource;
@@ -38,30 +39,30 @@ describe('driver_locations partitioning', () => {
 
   it('routes rows outside every partition to the default partition and blocks creating a partition over them', () =>
     inTx(ds, async (m, f) => {
-      const d = await f.driver();
-      await q(m, `INSERT INTO driver_locations (recorded_at, driver_id, location) VALUES ('2031-05-10T12:00:00Z', $1, ST_SetSRID(ST_MakePoint(77.6, 12.9), 4326))`, [d.driverId]);
-      const where = await q(m, `SELECT tableoid::regclass::text AS t FROM driver_locations WHERE driver_id = $1`, [d.driverId]);
+      const sess = await startSession(m, await trackedTrip(m, f));
+      await insertPoint(m, sess, { eventId: 'default-partition-01', recordedAt: '2031-05-10T12:00:00Z' });
+      const where = await q(m, `SELECT tableoid::regclass::text AS t FROM driver_locations WHERE tracking_session_id = $1`, [sess.sessionId]);
       expect(where[0].t).toBe('driver_locations_default');
       await dbError(m, () => q(m, `SELECT fn_create_driver_location_partition(DATE '2031-05-01')`), /default partition .* would be violated|violated by some row/);
     }));
 
   it('drains the default partition safely: copy into a standalone table, then attach (documented procedure)', () =>
     inTx(ds, async (m, f) => {
-      const d = await f.driver();
-      await q(m, `INSERT INTO driver_locations (recorded_at, driver_id, location) VALUES ('2032-07-10T12:00:00Z', $1, ST_SetSRID(ST_MakePoint(77.6, 12.9), 4326))`, [d.driverId]);
+      const sess = await startSession(m, await trackedTrip(m, f));
+      await insertPoint(m, sess, { eventId: 'drain-default-0001', recordedAt: '2032-07-10T12:00:00Z' });
       await q(m, `CREATE TABLE driver_locations_203207 (LIKE driver_locations INCLUDING ALL)`);
       await q(m, `WITH moved AS (DELETE FROM driver_locations_default WHERE recorded_at >= '2032-07-01T00:00:00Z' AND recorded_at < '2032-08-01T00:00:00Z' RETURNING *)
                   INSERT INTO driver_locations_203207 SELECT * FROM moved`);
       await q(m, `ALTER TABLE driver_locations ATTACH PARTITION driver_locations_203207 FOR VALUES FROM ('2032-07-01T00:00:00Z') TO ('2032-08-01T00:00:00Z')`);
-      const where = await q(m, `SELECT tableoid::regclass::text AS t FROM driver_locations WHERE driver_id = $1`, [d.driverId]);
+      const where = await q(m, `SELECT tableoid::regclass::text AS t FROM driver_locations WHERE tracking_session_id = $1`, [sess.sessionId]);
       expect(where[0].t).toBe('driver_locations_203207');
-      const inDefault = await q(m, `SELECT count(*)::int n FROM driver_locations_default WHERE driver_id = $1`, [d.driverId]);
+      const inDefault = await q(m, `SELECT count(*)::int n FROM driver_locations_default WHERE tracking_session_id = $1`, [sess.sessionId]);
       expect(inDefault[0].n).toBe(0);
     }));
 
   it('keeps the partitioned primary key and foreign keys on every partition (no orphan location rows)', async () => {
     const fk = await ds.query(`SELECT count(*)::int n FROM pg_constraint WHERE conrelid = 'driver_locations_default'::regclass AND contype = 'f'`);
-    expect(fk[0].n).toBe(3);
+    expect(fk[0].n).toBe(4); // driver, trip, session and the composite session binding (Phase 16)
     const pk = await ds.query(`SELECT count(*)::int n FROM pg_constraint WHERE conrelid = 'driver_locations_default'::regclass AND contype = 'p'`);
     expect(pk[0].n).toBe(1);
   });

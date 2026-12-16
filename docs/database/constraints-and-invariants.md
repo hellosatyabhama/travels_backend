@@ -1,6 +1,6 @@
 # Constraints and invariants
 
-_Generated counts: 170 primary keys, 388 foreign keys, 627 checks, 16 exclusion constraints, 206 triggers, 45 functions._
+_Generated counts: 171 primary keys, 402 foreign keys, 650 checks, 16 exclusion constraints, 224 triggers, 60 functions._
 
 ## Exclusion constraints
 
@@ -37,6 +37,7 @@ _Generated counts: 170 primary keys, 388 foreign keys, 627 checks, 16 exclusion 
 | billing_profiles | `trg_billing_profiles_updated_at` |
 | booking_adjustments | `trg_booking_adjustments_append_only` |
 | booking_assignments | `trg_booking_assignments_eligibility` |
+| booking_assignments | `trg_booking_assignments_transition` |
 | booking_assignments | `trg_booking_assignments_updated_at` |
 | booking_cancellations | `trg_booking_cancellations_updated_at` |
 | booking_change_history | `trg_booking_change_history_append_only` |
@@ -89,6 +90,7 @@ _Generated counts: 170 primary keys, 388 foreign keys, 627 checks, 16 exclusion 
 | driver_documents | `trg_driver_documents_updated_at` |
 | driver_earnings | `trg_driver_earnings_no_delete` |
 | driver_earnings | `trg_driver_earnings_updated_at` |
+| driver_locations | `trg_driver_locations_event_guard` |
 | driver_profiles | `trg_driver_profiles_updated_at` |
 | driver_status_history | `trg_driver_status_history_append_only` |
 | driver_vehicle_assignments | `trg_driver_vehicle_assignments_default_vehicle` |
@@ -135,10 +137,18 @@ _Generated counts: 170 primary keys, 388 foreign keys, 627 checks, 16 exclusion 
 | payment_allocations | `trg_payment_allocations_append_only` |
 | payment_allocations | `trg_payment_allocations_check` |
 | payment_attempts | `trg_payment_attempts_updated_at` |
+| payment_exceptions | `trg_payment_exceptions_guard` |
+| payment_exceptions | `trg_payment_exceptions_immutable` |
+| payment_exceptions | `trg_payment_exceptions_no_delete` |
+| payment_exceptions | `trg_payment_exceptions_updated_at` |
+| payment_orders | `trg_payment_orders_immutable` |
+| payment_orders | `trg_payment_orders_transition` |
 | payment_orders | `trg_payment_orders_updated_at` |
 | payment_reconciliations | `trg_payment_reconciliations_updated_at` |
 | payment_status_history | `trg_payment_status_history_append_only` |
+| payment_transactions | `trg_payment_transactions_immutable` |
 | payment_transactions | `trg_payment_transactions_no_delete` |
+| payment_transactions | `trg_payment_transactions_transition` |
 | payment_transactions | `trg_payment_transactions_updated_at` |
 | payout_accounts | `trg_payout_accounts_updated_at` |
 | payouts | `trg_payouts_no_delete` |
@@ -166,12 +176,16 @@ _Generated counts: 170 primary keys, 388 foreign keys, 627 checks, 16 exclusion 
 | quotes | `trg_quotes_updated_at` |
 | quote_stops | `trg_quote_stops_append_only` |
 | reconciliation_items | `trg_reconciliation_items_updated_at` |
+| refunds | `trg_refunds_immutable` |
 | refunds | `trg_refunds_limit` |
 | refunds | `trg_refunds_no_delete` |
+| refunds | `trg_refunds_transition` |
 | refunds | `trg_refunds_updated_at` |
 | refund_status_history | `trg_refund_status_history_append_only` |
+| refund_transactions | `trg_refund_transactions_immutable` |
 | refund_transactions | `trg_refund_transactions_limit` |
 | refund_transactions | `trg_refund_transactions_no_delete` |
+| refund_transactions | `trg_refund_transactions_transition` |
 | refund_transactions | `trg_refund_transactions_updated_at` |
 | rescheduling_policy_rules | `trg_rescheduling_policy_rules_parent_locked` |
 | rescheduling_policy_rules | `trg_rescheduling_policy_rules_updated_at` |
@@ -205,12 +219,16 @@ _Generated counts: 170 primary keys, 388 foreign keys, 627 checks, 16 exclusion 
 | tariff_versions | `trg_tariff_versions_locked` |
 | tariff_versions | `trg_tariff_versions_updated_at` |
 | tax_rates | `trg_tax_rates_updated_at` |
+| tracking_sessions | `trg_tracking_sessions_guard` |
+| tracking_sessions | `trg_tracking_sessions_transition` |
 | tracking_sessions | `trg_tracking_sessions_updated_at` |
 | travel_packages | `trg_travel_packages_code_immutable` |
 | travel_packages | `trg_travel_packages_updated_at` |
 | trip_completion_records | `trg_trip_completion_records_append_only` |
 | trip_events | `trg_trip_events_append_only` |
 | trip_expenses | `trg_trip_expenses_updated_at` |
+| trips | `trg_trips_assignment_booking` |
+| trips | `trg_trips_transition` |
 | trips | `trg_trips_updated_at` |
 | trip_status_history | `trg_trip_status_history_append_only` |
 | trip_stops | `trg_trip_stops_updated_at` |
@@ -237,6 +255,7 @@ _Generated counts: 170 primary keys, 388 foreign keys, 627 checks, 16 exclusion 
 - `fn_allocate_inventory_hold(p_booking_id uuid, p_service_area_id uuid, p_vehicle_category_id uuid, p_units integer, p_starts_at timestamp with time zone, p_ends_at timestamp with time zone, p_expires_at timestamp with time zone, p_change_request_id uuid DEFAULT NULL::uuid)`
 - `fn_assignment_pair_blockers(p_driver uuid, p_vehicle uuid, p_doc_on date, p_policy_on date)`
 - `fn_check_assignment_eligibility()`
+- `fn_check_assignment_transition()`
 - `fn_check_auth_identity()`
 - `fn_check_booking_commercial()`
 - `fn_check_booking_matches_quote()`
@@ -244,6 +263,7 @@ _Generated counts: 170 primary keys, 388 foreign keys, 627 checks, 16 exclusion 
 - `fn_check_category_capacity()`
 - `fn_check_contact_verification()`
 - `fn_check_credential_token()`
+- `fn_check_driver_location_event()`
 - `fn_check_fare_totals()`
 - `fn_check_journal_balance()`
 - `fn_check_partner_membership()`
@@ -255,6 +275,10 @@ _Generated counts: 170 primary keys, 388 foreign keys, 627 checks, 16 exclusion 
 - `fn_check_review_eligibility()`
 - `fn_check_service_area_overlap()`
 - `fn_check_standing_assignment()`
+- `fn_check_tracking_session()`
+- `fn_check_tracking_session_transition()`
+- `fn_check_trip_assignment()`
+- `fn_check_trip_transition()`
 - `fn_check_user_role_assignment()`
 - `fn_convert_hold_to_reservation(p_hold_id uuid)`
 - `fn_create_driver_location_partition(p_month date)`
@@ -262,6 +286,9 @@ _Generated counts: 170 primary keys, 388 foreign keys, 627 checks, 16 exclusion 
 - `fn_driver_blocking_gaps(p_driver uuid, p_on date)`
 - `fn_driver_document_valid(p_driver uuid, p_type uuid, p_on date, p_ignore_expiry boolean)`
 - `fn_driver_eligibility_blockers(p_driver uuid, p_on date)`
+- `fn_driver_location_default_rows()`
+- `fn_end_tracking_sessions(p_trip_id uuid, p_reason text, p_actor uuid, p_note text)`
+- `fn_ensure_driver_location_partitions(p_months_ahead integer)`
 - `fn_forbid_child_change_when_locked()`
 - `fn_forbid_column_change()`
 - `fn_forbid_locked_change()`
@@ -269,10 +296,16 @@ _Generated counts: 170 primary keys, 388 foreign keys, 627 checks, 16 exclusion 
 - `fn_generate_reference(prefix text, len integer)`
 - `fn_licence_class_compatible(p_driver uuid, p_vehicle_class text, p_on date)`
 - `fn_next_invoice_number(p_series text, p_financial_year text)`
+- `fn_payment_exception_guard()`
+- `fn_payment_order_transition()`
+- `fn_payment_transaction_transition()`
 - `fn_reclaim_expired_holds()`
+- `fn_refund_transaction_transition()`
+- `fn_refund_transition()`
 - `fn_set_updated_at()`
 - `fn_stored_files_guard()`
 - `fn_sync_driver_default_vehicle()`
+- `fn_upsert_driver_location_latest(p_driver uuid, p_trip uuid, p_session uuid, p_assignment uuid, p_vehicle uuid, p_event uuid, p_sequence bigint, p_location geometry, p_accuracy numeric, p_speed numeric, p_heading numeric, p_recorded timestamp with time zone, p_received timestamp with time zone)`
 - `fn_vehicle_assignment_blockers(p_vehicle uuid, p_doc_on date, p_policy_on date)`
 - `fn_vehicle_blocking_gaps(p_vehicle uuid, p_doc_on date, p_policy_on date)`
 - `fn_vehicle_document_valid(p_vehicle uuid, p_type uuid, p_on date)`

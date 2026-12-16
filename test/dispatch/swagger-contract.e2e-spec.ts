@@ -39,7 +39,12 @@ describe('OpenAPI contract of dispatch, trips, support and safety (Phase 15)', (
   it('lists no route that is not in the contract (so nothing undocumented ships by accident)', () => {
     const known = new Set(E.map(([m, p]) => `${m} ${p}`));
     const mine = Object.entries<any>(doc.paths).flatMap(([p, ops]) => Object.keys(ops).map((m) => `${m} ${p.replace(/^\/v1/, '')}`)).filter((k) => /\/(admin\/)?(dispatch|assignments|trips|support|safety)\b|\/driver\/(assignments|trips)|\/trips\/booking/.test(k));
-    expect(mine.filter((k) => !known.has(k))).toEqual([]);
+    const phase16 = new Set([ // the ten Phase 16 operations that share these URL prefixes; their own contract is test/tracking/swagger-contract.e2e-spec.ts, which counts all 13
+      'get /driver/trips/{id}/tracking', 'post /driver/trips/{id}/tracking/start', 'post /driver/trips/{id}/tracking/privacy-stop', 'post /driver/trips/{id}/locations',
+      'get /trips/booking/{bookingId}/tracking', 'get /admin/tracking/trips', 'get /admin/tracking/trips/{tripId}', 'get /admin/tracking/trips/{tripId}/history',
+      'post /admin/tracking/trips/{tripId}/close', 'post /admin/tracking/trips/{tripId}/approve-resume',
+    ]);
+    expect(mine.filter((k) => !known.has(k) && !phase16.has(k))).toEqual([]); // any other route is still a failure
   });
   it('documents the Idempotency-Key header on every operation that creates or answers something', () => {
     for (const [m, p] of [['post', '/admin/dispatch/bookings/{bookingId}/assignments'], ['post', '/admin/assignments/{id}/reassign'], ['post', '/admin/assignments/{id}/cancel'], ['post', '/driver/assignments/{id}/accept'], ['post', '/driver/assignments/{id}/reject'], ['post', '/support/tickets'], ['post', '/support/tickets/{id}/messages'], ['post', '/safety/sos'], ['post', '/safety/incidents']]) {

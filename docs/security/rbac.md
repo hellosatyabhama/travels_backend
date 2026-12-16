@@ -1,6 +1,6 @@
 # RBAC
 
-Seed: 9 roles, 108 permissions, 317 mappings (315 from Phase 8 plus `OPERATIONS` → `fleet:approve` and `OPERATIONS` → `vehicles:approve`, approved Phase 11 decision D-02; verified by `test/database/auth-phase9.db-spec.ts`). Roles are scoped `platform` or `partner`; authorisation is by **permission**, not role name.
+Seed: 9 roles, **110** permissions, **324** mappings (Phase 16 added `tracking:history` and `tracking:manage`, each mapped to `SUPER_ADMIN`, `ADMIN` and `OPERATIONS` only (six mappings); `tracking:read` stays with CUSTOMER, DISPATCHER, SUPPORT, OPERATIONS, ADMIN and SUPER_ADMIN, DISPATCHER's live view is limited to trips it assigned, SUPPORT's is case-gated, see `docs/tracking/tracking-authorization.md`; the earlier 317 was later corrected to 318 by Phase 12/13 seed changes). Earlier detail: 315 from Phase 8 plus `OPERATIONS` → `fleet:approve` and `OPERATIONS` → `vehicles:approve`, approved Phase 11 decision D-02; verified by `test/database/auth-phase9.db-spec.ts`). Roles are scoped `platform` or `partner`; authorisation is by **permission**, not role name.
 
 ## Guards
 Registered globally in `AuthModule` (deny by default; `@Public()` opts out). Execution order, after the existing global `RateLimitGuard` (so public routes remain rate limited):

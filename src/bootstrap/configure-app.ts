@@ -9,6 +9,8 @@ import compress from '@fastify/compress';
 import multipart from '@fastify/multipart';
 import { Readable } from 'node:stream';
 
+import { IoAdapter } from '@nestjs/platform-socket.io';
+
 export async function configureApp(app: NestFastifyApplication) {
   const appLogger = app.get(AppLoggerService);
   app.useLogger(appLogger);
@@ -104,6 +106,7 @@ export async function configureApp(app: NestFastifyApplication) {
     });
   }
 
+  app.useWebSocketAdapter(new IoAdapter(app)); // Socket.IO on the same Fastify server (tracking gateway, namespace /tracking)
   app.enableShutdownHooks();
 }
 

@@ -12,6 +12,7 @@ Extends `docs/fleet/lock-order.md`. A writer takes locks in this order and never
 8. assignment (UPDATE)
 9. trip (UPDATE)
 10. dispatch request (select-or-insert)
+11. **tracking session** (Phase 16; `FOR SHARE` by ingestion and session start, `UPDATE` by `fn_end_tracking_sessions`), then the driver's latest-location row. Taken **last**. Every tracking writer first takes the same earlier rows it will need later: ingestion takes driver (key share) → trip (key share) → session; session start takes driver (key share) → booking (share) → assignment (share) → trip (share) → inserts the session. See `docs/tracking/tracking-architecture.md` for the deadlock that was found and fixed and what is not claimed.
 
 | Operation | Order used |
 |---|---|

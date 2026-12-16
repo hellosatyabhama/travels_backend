@@ -1,6 +1,6 @@
 # Indexing strategy
 
-_Generated counts: 714 indexes (142 unique, 8 spatial GiST)._
+_Generated counts: 732 indexes (147 unique, 8 spatial GiST)._
 
 ## Principles
 
@@ -221,10 +221,11 @@ _Generated counts: 714 indexes (142 unique, 8 spatial GiST)._
 | driver_location_latest | `gx_driver_location_latest_location` | `driver_location_latest USING gist (location)` |
 | driver_location_latest | `gx_driver_location_latest_location_geog` | `driver_location_latest USING gist (((location)::geography))` |
 | driver_location_latest | `ix_driver_location_latest_recorded` | `driver_location_latest USING btree (recorded_at)` |
+| driver_location_latest | `ix_driver_location_latest_tracking_session_id_fk` | `driver_location_latest USING btree (tracking_session_id)` |
 | driver_location_latest | `ix_driver_location_latest_trip_id_fk` | `driver_location_latest USING btree (trip_id)` |
 | driver_location_latest | `pk_driver_location_latest` | `UNIQUE driver_location_latest USING btree (driver_id)` |
 | driver_locations | `ix_driver_locations_driver_time` | `CREATE INDEX ix_driver_locations_driver_time ON ONLY public.driver_locations USING btree (driver_id, recorded_at DESC)` |
-| driver_locations | `ix_driver_locations_tracking_session_id_fk` | `CREATE INDEX ix_driver_locations_tracking_session_id_fk ON ONLY public.driver_locations USING btree (tracking_session_id)` |
+| driver_locations | `ix_driver_locations_session_event` | `CREATE INDEX ix_driver_locations_session_event ON ONLY public.driver_locations USING btree (tracking_session_id, client_event_id)` |
 | driver_locations | `ix_driver_locations_trip_time` | `CREATE INDEX ix_driver_locations_trip_time ON ONLY public.driver_locations USING btree (trip_id, recorded_at) WHERE (trip_id IS NOT NULL)` |
 | driver_locations | `pk_driver_locations` | `CREATE UNIQUE INDEX pk_driver_locations ON ONLY public.driver_locations USING btree (id, recorded_at)` |
 | driver_profiles | `ix_driver_profiles_approved_by_fk` | `driver_profiles USING btree (approved_by)` |
@@ -390,11 +391,19 @@ _Generated counts: 714 indexes (142 unique, 8 spatial GiST)._
 | payment_attempts | `pk_payment_attempts` | `UNIQUE payment_attempts USING btree (id)` |
 | payment_attempts | `uq_payment_attempts_order_attempt` | `UNIQUE payment_attempts USING btree (payment_order_id, attempt_number)` |
 | payment_attempts | `uq_payment_attempts_provider_payment` | `UNIQUE payment_attempts USING btree (provider, provider_payment_id) WHERE (provider_payment_id IS NOT NULL)` |
+| payment_exceptions | `ix_payment_exceptions_booking` | `payment_exceptions USING btree (booking_id)` |
+| payment_exceptions | `ix_payment_exceptions_change_request_id_fk` | `payment_exceptions USING btree (change_request_id) WHERE (change_request_id IS NOT NULL)` |
+| payment_exceptions | `ix_payment_exceptions_payment_order_id_fk` | `payment_exceptions USING btree (payment_order_id) WHERE (payment_order_id IS NOT NULL)` |
+| payment_exceptions | `ix_payment_exceptions_resolved_by_fk` | `payment_exceptions USING btree (resolved_by) WHERE (resolved_by IS NOT NULL)` |
+| payment_exceptions | `ix_payment_exceptions_status` | `payment_exceptions USING btree (status, created_at)` |
+| payment_exceptions | `pk_payment_exceptions` | `UNIQUE payment_exceptions USING btree (id)` |
+| payment_exceptions | `uq_payment_exceptions_open_per_payment_kind` | `UNIQUE payment_exceptions USING btree (payment_transaction_id, kind) WHERE ((payment_transaction_id IS NOT NULL) AND (status <> 'resolved'::text))` |
 | payment_orders | `ix_payment_orders_booking_status` | `payment_orders USING btree (booking_id, status)` |
 | payment_orders | `ix_payment_orders_change_request_id_fk` | `payment_orders USING btree (change_request_id)` |
 | payment_orders | `ix_payment_orders_created_by_fk` | `payment_orders USING btree (created_by)` |
 | payment_orders | `ix_payment_orders_expiring` | `payment_orders USING btree (expires_at) WHERE ((status = ANY (ARRAY['created'::text, 'pending'::text])) AND (expires_at IS NOT NULL))` |
 | payment_orders | `pk_payment_orders` | `UNIQUE payment_orders USING btree (id)` |
+| payment_orders | `uq_payment_orders_one_open_per_obligation` | `UNIQUE payment_orders USING btree (booking_id, purpose, COALESCE(change_request_id, '00000000-0000-0000-0000-000000000000'::uuid)) WHERE (status = ANY (ARRAY['created'::text, 'pending'::text]))` |
 | payment_orders | `uq_payment_orders_provider_order` | `UNIQUE payment_orders USING btree (provider, provider_order_id) WHERE (provider_order_id IS NOT NULL)` |
 | payment_reconciliations | `ix_payment_reconciliations_run_by_fk` | `payment_reconciliations USING btree (run_by)` |
 | payment_reconciliations | `pk_payment_reconciliations` | `UNIQUE payment_reconciliations USING btree (id)` |
@@ -575,6 +584,7 @@ _Generated counts: 714 indexes (142 unique, 8 spatial GiST)._
 | sos_alerts | `ix_sos_alerts_trip_id_fk` | `sos_alerts USING btree (trip_id)` |
 | sos_alerts | `ix_sos_alerts_user_time` | `sos_alerts USING btree (user_id, triggered_at DESC)` |
 | sos_alerts | `pk_sos_alerts` | `UNIQUE sos_alerts USING btree (id)` |
+| sos_alerts | `uq_sos_alerts_one_open_per_user_trip` | `UNIQUE sos_alerts USING btree (user_id, COALESCE(trip_id, '00000000-0000-0000-0000-000000000000'::uuid)) WHERE (status = ANY (ARRAY['triggered'::text, 'acknowledged'::text]))` |
 | spatial_ref_sys | `spatial_ref_sys_pkey` | `UNIQUE spatial_ref_sys USING btree (srid)` |
 | states | `pk_states` | `UNIQUE states USING btree (id)` |
 | states | `uq_states_country_name` | `UNIQUE states USING btree (country_id, name)` |
@@ -639,8 +649,16 @@ _Generated counts: 714 indexes (142 unique, 8 spatial GiST)._
 | tax_rates | `ex_tax_rates_no_overlap_active` | `tax_rates USING gist (code, validity) WHERE (status = 'active'::text)` |
 | tax_rates | `pk_tax_rates` | `UNIQUE tax_rates USING btree (id)` |
 | tax_rates | `uq_tax_rates_code_from` | `UNIQUE tax_rates USING btree (code, effective_from)` |
+| tracking_sessions | `ix_tracking_sessions_assignment_id_fk` | `tracking_sessions USING btree (assignment_id)` |
+| tracking_sessions | `ix_tracking_sessions_consent_record_id_fk` | `tracking_sessions USING btree (consent_record_id)` |
 | tracking_sessions | `ix_tracking_sessions_driver_status` | `tracking_sessions USING btree (driver_id, status)` |
+| tracking_sessions | `ix_tracking_sessions_ended_by_fk` | `tracking_sessions USING btree (ended_by)` |
+| tracking_sessions | `ix_tracking_sessions_legal_document_id_fk` | `tracking_sessions USING btree (legal_document_id)` |
+| tracking_sessions | `ix_tracking_sessions_resumed_from_session_id_fk` | `tracking_sessions USING btree (resumed_from_session_id)` |
+| tracking_sessions | `ix_tracking_sessions_vehicle_id_fk` | `tracking_sessions USING btree (vehicle_id)` |
 | tracking_sessions | `pk_tracking_sessions` | `UNIQUE tracking_sessions USING btree (id)` |
+| tracking_sessions | `uq_tracking_sessions_binding` | `UNIQUE tracking_sessions USING btree (id, trip_id, driver_id, assignment_id, vehicle_id)` |
+| tracking_sessions | `uq_tracking_sessions_one_active_per_driver` | `UNIQUE tracking_sessions USING btree (driver_id) WHERE (status = 'active'::text)` |
 | tracking_sessions | `uq_tracking_sessions_one_active_per_trip` | `UNIQUE tracking_sessions USING btree (trip_id) WHERE (status = 'active'::text)` |
 | travel_packages | `ix_travel_packages_area_category_status` | `travel_packages USING btree (service_area_id, vehicle_category_id, status) WHERE (deleted_at IS NULL)` |
 | travel_packages | `ix_travel_packages_service_type_id_fk` | `travel_packages USING btree (service_type_id)` |

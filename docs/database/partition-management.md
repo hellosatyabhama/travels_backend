@@ -86,3 +86,10 @@ Creating, attaching, detaching and dropping partitions needs ownership of the ta
 4. Metrics and alerts from the table above.
 5. Retention job gated by a feature flag that stays off until the business signs the retention periods; archive step before drop.
 6. Integration tests against the isolated test database: ahead-of-time creation, drain with data, timezone independence (already covered), detach and archive.
+
+
+## Phase 16 additions (migration 1796004300000)
+* `fn_ensure_driver_location_partitions(p_months_ahead int)` (0..12) creates only missing future months: advisory-locked, `lock_timeout 5s`, UTC bounds, idempotent, no DROP/DETACH/DELETE/TRUNCATE (asserted by a test). It fails atomically, moving nothing, if the default partition holds rows for a month it must create.
+* `fn_driver_location_default_rows()` returns the default-partition row count (pre-flight/alerting).
+* A per-session, per-event unique rule cannot be a unique index (the partition key must be in it), so it is a trigger; see `docs/tracking/location-storage-and-partitioning.md`.
+* Retention is still undefined and no destructive procedure is automated. Row triggers are cloned to partitions; counts of triggers must filter `tgparentid = 0`.

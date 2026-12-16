@@ -1,6 +1,6 @@
 # Payments, refunds and reconciliation
 
-_Generated: 11 tables. See the [data dictionary](../data-dictionary.md) for every column._
+_Generated: 12 tables. See the [data dictionary](../data-dictionary.md) for every column._
 
 ## ERD
 
@@ -24,6 +24,16 @@ erDiagram
     varchar provider
     varchar provider_payment_id
     varchar failure_code
+  }
+  payment_exceptions {
+    uuid id
+    uuid booking_id
+    uuid payment_order_id
+    uuid payment_transaction_id
+    uuid change_request_id
+    text kind
+    text status
+    int8 amount_minor
   }
   payment_orders {
     uuid id
@@ -117,6 +127,8 @@ erDiagram
   }
   payment_transactions ||--o{ payment_allocations : "payment_transaction_id"
   payment_orders ||--o{ payment_attempts : "payment_order_id"
+  payment_orders ||--o{ payment_exceptions : "payment_order_id"
+  payment_transactions ||--o{ payment_exceptions : "payment_transaction_id"
   payment_orders ||--o{ payment_status_history : "payment_order_id"
   payment_attempts ||--o{ payment_transactions : "payment_attempt_id"
   payment_orders ||--o{ payment_transactions : "payment_order_id"
@@ -134,6 +146,7 @@ erDiagram
 |---|---|---|
 | `payment_allocations` | transactional | Allocation of a captured payment to a booking. One allocation per transaction makes duplicate callbacks harmless (AC-05). |
 | `payment_attempts` | transactional | Individual attempts to pay an order (retries, method switches). |
+| `payment_exceptions` | transactional | Phase 14: cases for money that could not be applied normally (late, excess, duplicate, mismatched or unsettled captures). Never deleted; closing needs a reason. |
 | `payment_orders` | transactional | Provider-agnostic payment intent for a booking (or change request). |
 | `payment_reconciliations` | transactional | Reconciliation runs against provider settlement reports. |
 | `payment_status_history` | historical | Append-only payment order status transitions. |
@@ -147,6 +160,9 @@ erDiagram
 ## Cross-domain references
 
 - `payment_allocations` references `bookings`
+- `payment_exceptions` references `booking_change_requests`
+- `payment_exceptions` references `bookings`
+- `payment_exceptions` references `users`
 - `payment_orders` references `booking_change_requests`
 - `payment_orders` references `bookings`
 - `payment_orders` references `users`
@@ -163,10 +179,21 @@ erDiagram
 
 - `payment_allocations`: trigger `trg_payment_allocations_append_only`
 - `payment_allocations`: trigger `trg_payment_allocations_check`
+- `payment_exceptions`: trigger `trg_payment_exceptions_guard`
+- `payment_exceptions`: trigger `trg_payment_exceptions_immutable`
+- `payment_exceptions`: trigger `trg_payment_exceptions_no_delete`
+- `payment_orders`: trigger `trg_payment_orders_immutable`
+- `payment_orders`: trigger `trg_payment_orders_transition`
 - `payment_status_history`: trigger `trg_payment_status_history_append_only`
+- `payment_transactions`: trigger `trg_payment_transactions_immutable`
 - `payment_transactions`: trigger `trg_payment_transactions_no_delete`
+- `payment_transactions`: trigger `trg_payment_transactions_transition`
 - `refund_status_history`: trigger `trg_refund_status_history_append_only`
+- `refund_transactions`: trigger `trg_refund_transactions_immutable`
 - `refund_transactions`: trigger `trg_refund_transactions_limit`
 - `refund_transactions`: trigger `trg_refund_transactions_no_delete`
+- `refund_transactions`: trigger `trg_refund_transactions_transition`
+- `refunds`: trigger `trg_refunds_immutable`
 - `refunds`: trigger `trg_refunds_limit`
 - `refunds`: trigger `trg_refunds_no_delete`
+- `refunds`: trigger `trg_refunds_transition`
