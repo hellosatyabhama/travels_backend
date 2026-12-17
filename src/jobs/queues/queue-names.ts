@@ -1,6 +1,10 @@
 export const QueueNames = {
   OUTBOX: 'outbox-events',
   NOTIFICATIONS: 'notifications',
+  NOTIFICATIONS_PUSH: 'notifications-push',
+  NOTIFICATIONS_EMAIL: 'notifications-email',
+  NOTIFICATIONS_SMS: 'notifications-sms',
+  NOTIFICATIONS_WHATSAPP: 'notifications-whatsapp',
   BOOKING_EXPIRY: 'booking-expiry',
   PAYMENT_RECONCILIATION: 'payment-reconciliation',
   REFUNDS: 'refunds',

@@ -1,8 +1,9 @@
 // @generated-by db-gen - do not edit by hand
 import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import type { Relation } from 'typeorm';
-import type { DeviceTokenPlatform } from '../enums/notifications.enum';
+import type { DeviceTokenPlatform, DeviceTokenProvider } from '../enums/notifications.enum';
 import { User } from '../../users/entities/user.entity';
+import { UserSession } from '../../sessions/entities/user-session.entity';
 
 /** Registered push device tokens; revoked rather than deleted. */
 @Entity('device_tokens')
@@ -20,8 +21,27 @@ export class DeviceToken {
   @Column({ name: 'platform', type: 'text' })
   platform: DeviceTokenPlatform;
 
-  @Column({ name: 'token', type: 'text', select: false })
-  token: string;
+  @Column({ name: 'token', type: 'text', nullable: true, select: false })
+  token: string | null;
+
+  @Column({ name: 'token_encrypted', type: 'text', nullable: true, select: false })
+  tokenEncrypted: string | null;
+
+  @Column({ name: 'token_last4', type: 'varchar', length: 4, nullable: true })
+  tokenLast4: string | null;
+
+  @Column({ name: 'token_hash', type: 'char', length: 64, nullable: true })
+  tokenHash: string | null;
+
+  @Column({ name: 'provider', type: 'varchar', length: 20 })
+  provider: DeviceTokenProvider;
+
+  @Column({ name: 'auth_session_id', type: 'uuid', nullable: true })
+  authSessionId: string | null;
+
+  @ManyToOne(() => UserSession, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'auth_session_id', foreignKeyConstraintName: 'fk_device_tokens_auth_session_id' })
+  authSession: Relation<UserSession> | null;
 
   @Column({ name: 'device_id', type: 'varchar', length: 200, nullable: true })
   deviceId: string | null;

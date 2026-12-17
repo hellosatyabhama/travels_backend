@@ -33,19 +33,35 @@ export type NotificationChannel = (typeof NotificationChannel)[keyof typeof Noti
 export const NotificationStatus = {
   PENDING: 'pending',
   SCHEDULED: 'scheduled',
+  QUEUED: 'queued',
+  PROCESSING: 'processing',
   SENT: 'sent',
   DELIVERED: 'delivered',
+  RETRY_SCHEDULED: 'retry_scheduled',
   FAILED: 'failed',
+  DELIVERY_UNKNOWN: 'delivery_unknown',
+  SUPPRESSED: 'suppressed',
   CANCELLED: 'cancelled',
 } as const;
 export type NotificationStatus = (typeof NotificationStatus)[keyof typeof NotificationStatus];
 
+export const NotificationClassification = {
+  TRANSACTIONAL: 'transactional',
+  OPERATIONAL: 'operational',
+  SECURITY: 'security',
+  SAFETY: 'safety',
+  MARKETING: 'marketing',
+} as const;
+export type NotificationClassification = (typeof NotificationClassification)[keyof typeof NotificationClassification];
+
 export const NotificationDeliveryAttemptStatus = {
   QUEUED: 'queued',
+  ACCEPTED: 'accepted',
   SENT: 'sent',
   DELIVERED: 'delivered',
   FAILED: 'failed',
   BOUNCED: 'bounced',
+  UNKNOWN: 'unknown',
 } as const;
 export type NotificationDeliveryAttemptStatus = (typeof NotificationDeliveryAttemptStatus)[keyof typeof NotificationDeliveryAttemptStatus];
 
@@ -64,6 +80,21 @@ export const DeviceTokenPlatform = {
   WEB: 'web',
 } as const;
 export type DeviceTokenPlatform = (typeof DeviceTokenPlatform)[keyof typeof DeviceTokenPlatform];
+
+export const DeviceTokenProvider = {
+  FCM: 'fcm',
+  APNS: 'apns',
+  WEBPUSH: 'webpush',
+} as const;
+export type DeviceTokenProvider = (typeof DeviceTokenProvider)[keyof typeof DeviceTokenProvider];
+
+export const NotificationEventLedgerOutcome = {
+  PROCESSED: 'processed',
+  SKIPPED: 'skipped',
+  RETRY: 'retry',
+  FAILED: 'failed',
+} as const;
+export type NotificationEventLedgerOutcome = (typeof NotificationEventLedgerOutcome)[keyof typeof NotificationEventLedgerOutcome];
 
 export const NotificationEventEventType = {
   CREATED: 'created',

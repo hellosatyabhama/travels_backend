@@ -31,6 +31,9 @@ export const m14: MigrationSpec = {
         'body text',
         "status text in=draft|published|retired d='draft'",
         'published_at timestamptz null',
+        'provider_template_ref varchar(150) null',
+        'created_by uuid null fk=users:setnull',
+        'published_by uuid null fk=users:setnull',
       ],
       ck: [`published_has_timestamp: status <> 'published' OR published_at IS NOT NULL`],
       ix: [
@@ -52,7 +55,7 @@ export const m14: MigrationSpec = {
         'title varchar(255) null',
         'body text',
         "data jsonb d='{}'::jsonb",
-        "status text in=pending|scheduled|sent|delivered|failed|cancelled d='pending'",
+        "status text in=pending|scheduled|queued|processing|sent|delivered|retry_scheduled|failed|delivery_unknown|suppressed|cancelled d='pending'",
         'scheduled_for timestamptz null',
         'sent_at timestamptz null',
         'read_at timestamptz null',
@@ -60,13 +63,64 @@ export const m14: MigrationSpec = {
         'booking_id uuid null fk=bookings',
         'trip_id uuid null fk=trips',
         'outbox_event_id uuid null fk=outbox_events:setnull',
+        'managed boolean d=false',
+        'classification varchar(20) null in=transactional|operational|security|safety|marketing',
+        'category varchar(40) null',
+        'locale varchar(10) null',
+        'attempt_count int d=0 nn',
+        'manual_retry_count int d=0 nn',
+        'next_attempt_at timestamptz null',
+        'locked_until timestamptz null',
+        'last_error_code varchar(100) null',
+        'suppressed_reason varchar(100) null',
+      ],
+      ck: [
+        `read_in_app_only: read_at IS NULL OR channel = 'in_app'`,
+        `retry_has_next: status <> 'retry_scheduled' OR next_attempt_at IS NOT NULL`,
+        `managed_has_classification: NOT managed OR (classification IS NOT NULL AND category IS NOT NULL AND dedupe_key IS NOT NULL)`,
       ],
       ix: [
+        'inbox_category: user_id, category, created_at DESC, id DESC | channel = \'in_app\'',
+        "delivery_due: channel, next_attempt_at NULLS FIRST, created_at | managed AND channel <> 'in_app' AND status IN ('pending','queued','retry_scheduled')",
+        "processing_lease: locked_until | managed AND status = 'processing'",
+        "attention: updated_at DESC | managed AND status IN ('failed','delivery_unknown')",
         'inbox: user_id, created_at DESC | channel = \'in_app\'',
         'unread: user_id | channel = \'in_app\' AND read_at IS NULL',
         "dispatchable: scheduled_for, created_at | status IN ('pending','scheduled')",
         'booking: booking_id | booking_id IS NOT NULL',
         'outbox: outbox_event_id | outbox_event_id IS NOT NULL',
+      ],
+      sql: [
+        `CREATE FUNCTION fn_check_notification_transition() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
+        DECLARE ok boolean;
+        BEGIN
+          IF NOT OLD.managed THEN RETURN NEW; END IF; -- authentication e-mail rows keep their Phase 9 behaviour
+          IF NEW.managed IS DISTINCT FROM OLD.managed OR NEW.user_id IS DISTINCT FROM OLD.user_id OR NEW.channel IS DISTINCT FROM OLD.channel
+             OR NEW.dedupe_key IS DISTINCT FROM OLD.dedupe_key OR NEW.title IS DISTINCT FROM OLD.title OR NEW.body IS DISTINCT FROM OLD.body
+             OR NEW.data IS DISTINCT FROM OLD.data OR NEW.event_type IS DISTINCT FROM OLD.event_type OR NEW.template_version_id IS DISTINCT FROM OLD.template_version_id
+             OR NEW.classification IS DISTINCT FROM OLD.classification OR NEW.outbox_event_id IS DISTINCT FROM OLD.outbox_event_id THEN
+            RAISE EXCEPTION 'a rendered notification is immutable (only delivery state and read state change)' USING ERRCODE = 'integrity_constraint_violation';
+          END IF;
+          IF NEW.read_at IS DISTINCT FROM OLD.read_at AND OLD.read_at IS NOT NULL THEN
+            RAISE EXCEPTION 'read_at is set once' USING ERRCODE = 'integrity_constraint_violation';
+          END IF;
+          IF NEW.status = OLD.status THEN RETURN NEW; END IF;
+          ok := CASE OLD.status
+            WHEN 'pending'          THEN NEW.status IN ('queued','processing','suppressed','cancelled','failed','delivered')
+            WHEN 'scheduled'        THEN NEW.status IN ('pending','cancelled')
+            WHEN 'queued'           THEN NEW.status IN ('pending','processing','suppressed','cancelled')
+            WHEN 'processing'       THEN NEW.status IN ('sent','delivered','retry_scheduled','failed','delivery_unknown','suppressed','cancelled')
+            WHEN 'retry_scheduled'  THEN NEW.status IN ('pending','queued','processing','suppressed','cancelled')
+            WHEN 'sent'             THEN NEW.status IN ('delivered','failed')
+            WHEN 'failed'           THEN NEW.status IN ('pending')
+            WHEN 'delivery_unknown' THEN NEW.status IN ('pending','delivered','failed')
+            ELSE false END;
+          IF NOT ok THEN
+            RAISE EXCEPTION 'notification status transition % -> % is not permitted', OLD.status, NEW.status USING ERRCODE = 'integrity_constraint_violation';
+          END IF;
+          RETURN NEW;
+        END $$`,
+        `CREATE TRIGGER trg_notifications_transition BEFORE UPDATE ON notifications FOR EACH ROW EXECUTE FUNCTION fn_check_notification_transition()`,
       ],
     },
     {
@@ -77,7 +131,7 @@ export const m14: MigrationSpec = {
         'attempt_number int pos',
         'provider varchar(40)',
         'provider_reference varchar(150) null',
-        'status text in=queued|sent|delivered|failed|bounced',
+        'status text in=queued|accepted|sent|delivered|failed|bounced|unknown',
         'error_code varchar(100) null',
         'error_message text null',
         'attempted_at timestamptz d=now()',
@@ -106,15 +160,51 @@ export const m14: MigrationSpec = {
       cols: [
         'user_id uuid fk=users',
         'platform text in=android|ios|web',
-        'token text sec',
+        'token text null sec',
+        'token_encrypted text null sec',
+        'token_last4 varchar(4) null',
+        'token_hash char(64) null',
+        "provider varchar(20) in=fcm|apns|webpush d='fcm'",
+        'auth_session_id uuid null fk=user_sessions:setnull',
         'device_id varchar(200) null',
         'app_version varchar(40) null',
         'last_seen_at timestamptz d=now()',
         'revoked_at timestamptz null',
         'revoked_reason varchar(100) null',
       ],
-      ck: ['token_length: length(token) >= 20', 'revocation_pair: (revoked_at IS NULL) = (revoked_reason IS NULL)'],
-      ix: ['u:token_active: token | revoked_at IS NULL', 'user_active: user_id | revoked_at IS NULL'],
+      ck: [
+        'revocation_pair: (revoked_at IS NULL) = (revoked_reason IS NULL)',
+        'protected: token IS NOT NULL OR (token_encrypted IS NOT NULL AND token_hash IS NOT NULL)',
+        'no_plaintext_for_new: token IS NULL OR revoked_at IS NOT NULL',
+      ],
+      ix: [
+        'u:hash_active: token_hash | revoked_at IS NULL AND token_hash IS NOT NULL',
+        'user_active: user_id | revoked_at IS NULL',
+        'auth_session: auth_session_id | auth_session_id IS NOT NULL AND revoked_at IS NULL',
+        'u:user_device_active: user_id, device_id | revoked_at IS NULL AND device_id IS NOT NULL',
+      ],
+    },
+    {
+      name: 'notification_event_ledger', module: 'notifications', kind: 'transactional', std: 'cu', noId: true,
+      desc: 'One row per outbox event handled by the notification orchestrator (idempotent processing marker, retry state for poison events).',
+      cols: [
+        'outbox_event_id uuid pk fk=outbox_events:cascade',
+        'event_type varchar(150)',
+        'outcome text in=processed|skipped|retry|failed',
+        'notifications_created int d=0 nn',
+        'attempts int d=0 nn',
+        'next_attempt_at timestamptz null',
+        'last_error_code varchar(100) null',
+        'processed_at timestamptz null',
+      ],
+      ck: [`retry_has_next: outcome <> 'retry' OR next_attempt_at IS NOT NULL`],
+      ix: ['retry: next_attempt_at | outcome = \'retry\'', 'failed: updated_at DESC | outcome = \'failed\''],
+    },
+    {
+      name: 'notification_orchestrator_state', module: 'notifications', kind: 'configuration', std: 'cu', noId: true,
+      desc: 'Single-row activation boundary and scan window of the notification orchestrator (no historical replay).',
+      cols: ['id smallint pk d=1', 'activated_at timestamptz', 'scan_from timestamptz'],
+      ck: ['singleton: id = 1', 'scan_from: scan_from >= activated_at'],
     },
     {
       name: 'notification_events', module: 'notifications', kind: 'event', std: '', appendOnly: true,

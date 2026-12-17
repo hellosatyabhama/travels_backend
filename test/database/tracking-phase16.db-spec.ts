@@ -353,13 +353,13 @@ describe('tracking sessions and locations (Phase 16.2)', () => {
     it('maps tracking:history to exactly SUPER_ADMIN, ADMIN and OPERATIONS, keeps the older tracking permissions, and re-seeding changes nothing', async () => {
       const counts = async () => (await ds.query(`SELECT (SELECT count(*)::int FROM roles) roles, (SELECT count(*)::int FROM permissions) perms, (SELECT count(*)::int FROM role_permissions) maps`))[0];
       const holders = async (code: string) => (await ds.query(`SELECT r.code FROM role_permissions rp JOIN roles r ON r.id = rp.role_id JOIN permissions p ON p.id = rp.permission_id WHERE p.code = $1 ORDER BY r.code`, [code])).map((r: any) => r.code);
-      expect(await counts()).toEqual({ roles: 9, perms: 110, maps: 324 });
+      expect(await counts()).toEqual({ roles: 9, perms: 114, maps: 335 });
       expect(await holders('tracking:history')).toEqual(['ADMIN', 'OPERATIONS', 'SUPER_ADMIN']);
       expect(await holders('tracking:manage')).toEqual(['ADMIN', 'OPERATIONS', 'SUPER_ADMIN']);
       expect(await holders('tracking:read')).toEqual(['ADMIN', 'CUSTOMER', 'DISPATCHER', 'OPERATIONS', 'SUPER_ADMIN', 'SUPPORT']);
       expect(await holders('tracking:share')).toEqual(['ADMIN', 'DRIVER', 'SUPER_ADMIN']);
       await seedReferenceData(ds); await seedReferenceData(ds);
-      expect(await counts()).toEqual({ roles: 9, perms: 110, maps: 324 });
+      expect(await counts()).toEqual({ roles: 9, perms: 114, maps: 335 });
     });
   });
 });

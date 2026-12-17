@@ -112,8 +112,21 @@ const EVENTS = [
   'booking.confirmed', 'booking.cancelled', 'booking.reminder', 'driver.assigned', 'driver.arrived',
   'trip.started', 'trip.completed', 'payment.captured', 'payment.failed', 'refund.processed',
 ];
-export const NOTIFICATION_TEMPLATES = EVENTS.flatMap((event) =>
-  ['in_app', 'email', 'push'].map((channel) => ({
+// Phase 17: additional DEFINITIONS (still no copy text) for the purposes the notification registry maps real events to. Additive: the original 30 are unchanged.
+const EXTRA_PURPOSES: [string, string[]][] = [
+  ['booking.rescheduled', ['in_app', 'email', 'push']], ['booking.expired', ['in_app', 'email', 'push']],
+  ['refund.initiated', ['in_app', 'email', 'push']], ['refund.failed', ['in_app', 'email', 'push']],
+  ['driver.assignment_offered', ['in_app', 'push']], ['driver.assignment_withdrawn', ['in_app', 'push']],
+  ['support.ticket_created', ['in_app', 'email']], ['support.ticket_updated', ['in_app', 'email', 'push']],
+  ['safety.incident_resolved', ['in_app']], ['driver.eligibility_changed', ['in_app', 'push']],
+  ['document.expiring', ['in_app', 'push']], ['document.expired', ['in_app', 'push']],
+  ['account.status_changed', ['in_app']], ['tracking.session_started', ['in_app']],
+];
+export const NOTIFICATION_TEMPLATES = [
+  ...EVENTS.map((e): [string, string[]] => [e, ['in_app', 'email', 'push']]),
+  ...EXTRA_PURPOSES,
+].flatMap(([event, channels]) =>
+  channels.map((channel) => ({
     code: `${event.replace('.', '_')}_${channel}`,
     event_type: event,
     channel,

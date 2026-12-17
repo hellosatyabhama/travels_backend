@@ -172,9 +172,11 @@ describe('outbox compatibility', () => {
 
   it('references outbox rows from notifications without blocking outbox cleanup (SET NULL)', async () => {
     const fk = await ds.query(
-      `SELECT confdeltype FROM pg_constraint WHERE contype='f' AND confrelid = 'outbox_events'::regclass`,
+      `SELECT conrelid::regclass::text AS tbl, confdeltype FROM pg_constraint WHERE contype='f' AND confrelid = 'outbox_events'::regclass`,
     );
     expect(fk.length).toBeGreaterThan(0);
-    expect(fk.every((r: any) => r.confdeltype === 'n')).toBe(true);
+    // notifications keep their row (SET NULL). The Phase 17 event ledger is bookkeeping about an outbox row and goes with it (CASCADE): neither blocks cleanup.
+    expect(fk.filter((r: any) => r.tbl !== 'notification_event_ledger').every((r: any) => r.confdeltype === 'n')).toBe(true);
+    expect(fk.filter((r: any) => r.tbl === 'notification_event_ledger').every((r: any) => r.confdeltype === 'c')).toBe(true);
   });
 });

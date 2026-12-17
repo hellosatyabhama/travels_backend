@@ -16,7 +16,8 @@ export type SensitiveFieldId =
   | 'fleet_partner_document.document_number'
   | 'vehicle_document.document_number'
   | 'driver_document.document_number'
-  | 'driver_profile.licence_number';
+  | 'driver_profile.licence_number'
+  | 'device_token.token';
 
 export interface SensitiveFieldDef {
   id: SensitiveFieldId;
@@ -64,6 +65,13 @@ export const SENSITIVE_FIELDS: Record<SensitiveFieldId, SensitiveFieldDef> = {
     maskPrefix: '********', minLengthForTail: 8,
     // Engineering default pending business approval: separators are not significant; 8-40 letters/digits. Not an official format rule.
     normalize(raw) { const v = base(raw, 'Licence number').toUpperCase().replace(/[\s\-/.]/g, ''); if (!/^[A-Z0-9]{8,40}$/.test(v)) throw invalid('Licence number'); return v; },
+  },
+  // Push device token (Phase 17). Encrypted at rest; the blind index is the ONLY lookup/uniqueness path; the tail is never returned by any API.
+  'device_token.token': {
+    id: 'device_token.token', entity: 'device_token', column: 'token', label: 'Push token', table: 'device_tokens',
+    encryptedColumn: 'token_encrypted', last4Column: 'token_last4', blindIndexColumn: 'token_hash', maskPrefix: '********', minLengthForTail: 20,
+    // Provider tokens are opaque; only hygiene is enforced (no whitespace/control characters, 20-4096 chars).
+    normalize(raw) { const v = base(raw, 'Push token').trim(); if (v.length < 20 || v.length > 4096 || /\s/.test(v)) throw invalid('Push token'); return v; },
   },
 };
 

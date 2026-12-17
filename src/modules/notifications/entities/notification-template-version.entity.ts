@@ -3,6 +3,7 @@ import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGenerat
 import type { Relation } from 'typeorm';
 import type { NotificationTemplateVersionStatus } from '../enums/notifications.enum';
 import { NotificationTemplate } from './notification-template.entity';
+import { User } from '../../users/entities/user.entity';
 
 /** Localised, versioned template bodies. At most one published version per template and language. */
 @Entity('notification_template_versions')
@@ -34,6 +35,23 @@ export class NotificationTemplateVersion {
 
   @Column({ name: 'published_at', type: 'timestamptz', nullable: true })
   publishedAt: Date | null;
+
+  @Column({ name: 'provider_template_ref', type: 'varchar', length: 150, nullable: true })
+  providerTemplateRef: string | null;
+
+  @Column({ name: 'created_by', type: 'uuid', nullable: true })
+  createdBy: string | null;
+
+  @ManyToOne(() => User, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'created_by', foreignKeyConstraintName: 'fk_notification_template_versions_created_by' })
+  createdByRef: Relation<User> | null;
+
+  @Column({ name: 'published_by', type: 'uuid', nullable: true })
+  publishedBy: string | null;
+
+  @ManyToOne(() => User, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'published_by', foreignKeyConstraintName: 'fk_notification_template_versions_published_by' })
+  publishedByRef: Relation<User> | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;

@@ -63,7 +63,7 @@ export const PERMISSIONS: { resource: string; action: string; description?: stri
   ...p('support', 'read', 'create', 'reply', 'assign', 'resolve'),
   ...p('safety', 'read', 'respond', 'trigger_sos'),
   ...p('reviews', 'create', 'moderate'),
-  ...p('notifications', 'manage_templates', 'send'),
+  ...p('notifications', 'manage_templates', 'send', 'read', 'retry', 'publish_templates', 'providers_read'),
   ...p('reports', 'read', 'export'),
   ...p('audit', 'read'),
   ...p('settings', 'read', 'manage'),
@@ -88,6 +88,7 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
     booking_changes:approve inventory:read inventory:manage payments:read refunds:read dispatch:read dispatch:assign dispatch:reassign
     trips:read trips:manage tracking:read tracking:history tracking:manage availability:manage vehicles:read vehicles:manage vehicles:approve drivers:read drivers:manage drivers:approve fleet:read fleet:approve
     documents:review support:read safety:read safety:respond enquiries:read enquiries:manage reports:read uploads:read
+    notifications:read notifications:providers_read
   `),
   DISPATCHER: list(`
     bookings:read dispatch:read dispatch:assign dispatch:reassign trips:read tracking:read drivers:read vehicles:read
@@ -100,7 +101,7 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
   `),
   SUPPORT: list(`
     customers:read bookings:read payments:read refunds:read trips:read tracking:read support:read support:create support:reply
-    support:assign support:resolve safety:read safety:respond reviews:moderate enquiries:read enquiries:manage notifications:send
+    support:assign support:resolve safety:read safety:respond reviews:moderate enquiries:read enquiries:manage notifications:send notifications:read
   `),
   CUSTOMER: list(`
     quotes:create bookings:create bookings:read_own booking_changes:request payments:pay support:create reviews:create profile:manage

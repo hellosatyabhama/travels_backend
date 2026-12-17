@@ -1,6 +1,6 @@
 # Entity inventory
 
-_Generated from the live schema by `npm run db:docs`. 170 tables._
+_Generated from the live schema by `npm run db:docs`. 172 tables._
 
 | Table | Domain | Kind | Columns | FKs | Description |
 |---|---|---|---|---|---|
@@ -43,7 +43,7 @@ _Generated from the live schema by `npm run db:docs`. 170 tables._
 | `customer_preferences` | customers | configuration | 7 | 1 | Language and privacy preferences. Notification channel preferences live in notification_preferences. |
 | `customer_profiles` | customers | master | 12 | 2 | Customer domain profile linked 1:1 to a centralised user. No credentials stored here. |
 | `customer_status_history` | customers | historical | 7 | 2 | Append-only history of customer account status changes. |
-| `device_tokens` | notifications | master | 11 | 1 | Registered push device tokens; revoked rather than deleted. |
+| `device_tokens` | notifications | master | 16 | 2 | Registered push device tokens; revoked rather than deleted. |
 | `dispatch_attempts` | trips | historical | 8 | 4 | Append-only log of offers/attempts made while dispatching. |
 | `dispatch_requests` | trips | transactional | 10 | 1 | Work item asking operations to assign a driver and vehicle to a confirmed booking. |
 | `document_types` | fleet | configuration | 11 | 0 | Document type catalogue (registration, insurance, licence ...). Seeded reference data. |
@@ -81,11 +81,13 @@ _Generated from the live schema by `npm run db:docs`. 170 tables._
 | `mfa_recovery_codes` | identity | master | 5 | 1 | Hashed single-use MFA recovery codes. |
 | `mfa_reset_events` | identity | audit | 5 | 2 | Append-only history of MFA resets. |
 | `notification_delivery_attempts` | notifications | transactional | 12 | 1 | Per-attempt delivery results and provider references (safe retries). |
+| `notification_event_ledger` | notifications | transactional | 10 | 1 | One row per outbox event handled by the notification orchestrator (idempotent processing marker, retry state for poison events). |
 | `notification_events` | notifications | event | 5 | 1 | Append-only lifecycle events of a notification (queued, delivered, opened ...). |
+| `notification_orchestrator_state` | notifications | configuration | 5 | 0 | Single-row activation boundary and scan window of the notification orchestrator (no historical replay). |
 | `notification_preferences` | notifications | configuration | 7 | 1 | Per-user channel preferences by event category. |
-| `notification_template_versions` | notifications | configuration | 10 | 1 | Localised, versioned template bodies. At most one published version per template and language. |
+| `notification_template_versions` | notifications | configuration | 13 | 3 | Localised, versioned template bodies. At most one published version per template and language. |
 | `notification_templates` | notifications | configuration | 8 | 0 | Template definitions per event and channel. Seeded definitions; content lives in versions. |
-| `notifications` | notifications | transactional | 18 | 5 | Notification instances per recipient and channel. dedupe_key prevents duplicate sends. |
+| `notifications` | notifications | transactional | 28 | 5 | Notification instances per recipient and channel. dedupe_key prevents duplicate sends. |
 | `outbox_events` | platform | infrastructure | 11 | 0 | Transactional outbox (pre-existing infrastructure) |
 | `package_exclusions` | catalogue | master | 6 | 1 | What a package excludes. |
 | `package_inclusions` | catalogue | master | 6 | 1 | What a package includes. |
@@ -152,7 +154,7 @@ _Generated from the live schema by `npm run db:docs`. 170 tables._
 | `tariff_rules` | pricing | configuration | 16 | 2 | Conditional adjustments attached to a tariff version (peak, time-of-day, date-range, slabs). |
 | `tariff_versions` | pricing | configuration | 32 | 2 | Immutable-once-published tariff parameters. Quotes/bookings keep the version they accepted. |
 | `tax_rates` | pricing | configuration | 12 | 0 | Configurable tax rates with effective dating. No rates are seeded (tax treatment requires accounting confirmation). |
-| `tracking_sessions` | trips | transactional | 18 | 8 | Defined period during which a driver shares location for one trip, bound to the driver, trip, accepted assignment, vehicle and the consent evidence (Phase 16). |
+| `tracking_sessions` | trips | transactional | 20 | 9 | Defined period during which a driver shares location for one trip, bound to the driver, trip, accepted assignment, vehicle and the consent evidence (Phase 16). |
 | `travel_packages` | catalogue | master | 17 | 3 | Configurable travel packages (e.g. hourly rental, multi-day). No price: pricing lives in tariffs. |
 | `trip_completion_records` | trips | historical | 13 | 2 | Final trip outcome. Unique per trip; completion idempotency key prevents duplicate completion. |
 | `trip_events` | trips | event | 10 | 2 | Append-only trip event log. (driver_id, client_event_id) dedupes offline replays. |

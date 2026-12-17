@@ -208,6 +208,7 @@ erDiagram
 - `booking_assignments`: exclusion `ex_booking_assignments_driver_no_overlap`
 - `booking_assignments`: exclusion `ex_booking_assignments_vehicle_no_overlap`
 - `booking_assignments`: trigger `trg_booking_assignments_eligibility`
+- `booking_assignments`: trigger `trg_booking_assignments_end_tracking`
 - `booking_assignments`: trigger `trg_booking_assignments_transition`
 - `dispatch_attempts`: trigger `trg_dispatch_attempts_append_only`
 - `driver_locations`: trigger `trg_driver_locations_event_guard`
@@ -217,4 +218,5 @@ erDiagram
 - `trip_events`: trigger `trg_trip_events_append_only`
 - `trip_status_history`: trigger `trg_trip_status_history_append_only`
 - `trips`: trigger `trg_trips_assignment_booking`
+- `trips`: trigger `trg_trips_end_tracking`
 - `trips`: trigger `trg_trips_transition`

@@ -1,17 +1,17 @@
 {
-  "tables": 170,
-  "columns": 2008,
-  "primaryKeys": 171,
-  "foreignKeys": 402,
+  "tables": 172,
+  "columns": 2043,
+  "primaryKeys": 173,
+  "foreignKeys": 407,
   "uniqueConstraints": 0,
-  "uniqueIndexes": 147,
-  "checks": 650,
+  "uniqueIndexes": 148,
+  "checks": 665,
   "exclusions": 16,
-  "indexes": 732,
+  "indexes": 746,
   "spatialIndexes": 8,
-  "triggers": 224,
-  "functions": 60,
-  "migrations": 43,
+  "triggers": 229,
+  "functions": 63,
+  "migrations": 44,
   "domains": 14,
   "migrationsApplied": [
     "CreateOutboxEvents1795960800000",
@@ -56,6 +56,7 @@
     "PaymentsIntegrity1796004000000",
     "PaymentExceptionCurrencyCheck1796004100000",
     "DispatchOperations1796004200000",
-    "TrackingOperations1796004300000"
+    "TrackingOperations1796004300000",
+    "NotificationPlatform1796004400000"
   ]
 }

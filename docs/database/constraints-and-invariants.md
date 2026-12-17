@@ -1,6 +1,6 @@
 # Constraints and invariants
 
-_Generated counts: 171 primary keys, 402 foreign keys, 650 checks, 16 exclusion constraints, 224 triggers, 60 functions._
+_Generated counts: 173 primary keys, 407 foreign keys, 665 checks, 16 exclusion constraints, 229 triggers, 63 functions._
 
 ## Exclusion constraints
 
@@ -37,6 +37,7 @@ _Generated counts: 171 primary keys, 402 foreign keys, 650 checks, 16 exclusion 
 | billing_profiles | `trg_billing_profiles_updated_at` |
 | booking_adjustments | `trg_booking_adjustments_append_only` |
 | booking_assignments | `trg_booking_assignments_eligibility` |
+| booking_assignments | `trg_booking_assignments_end_tracking` |
 | booking_assignments | `trg_booking_assignments_transition` |
 | booking_assignments | `trg_booking_assignments_updated_at` |
 | booking_cancellations | `trg_booking_cancellations_updated_at` |
@@ -125,8 +126,11 @@ _Generated counts: 171 primary keys, 402 foreign keys, 650 checks, 16 exclusion 
 | licence_vehicle_class_rules | `trg_licence_vehicle_class_rules_updated_at` |
 | mfa_reset_events | `trg_mfa_reset_events_append_only` |
 | notification_delivery_attempts | `trg_notification_delivery_attempts_updated_at` |
+| notification_event_ledger | `trg_notification_event_ledger_updated_at` |
 | notification_events | `trg_notification_events_append_only` |
+| notification_orchestrator_state | `trg_notification_orchestrator_state_updated_at` |
 | notification_preferences | `trg_notification_preferences_updated_at` |
+| notifications | `trg_notifications_transition` |
 | notifications | `trg_notifications_updated_at` |
 | notification_templates | `trg_notification_templates_updated_at` |
 | notification_template_versions | `trg_notification_template_versions_locked` |
@@ -228,6 +232,7 @@ _Generated counts: 171 primary keys, 402 foreign keys, 650 checks, 16 exclusion 
 | trip_events | `trg_trip_events_append_only` |
 | trip_expenses | `trg_trip_expenses_updated_at` |
 | trips | `trg_trips_assignment_booking` |
+| trips | `trg_trips_end_tracking` |
 | trips | `trg_trips_transition` |
 | trips | `trg_trips_updated_at` |
 | trip_status_history | `trg_trip_status_history_append_only` |
@@ -266,6 +271,7 @@ _Generated counts: 171 primary keys, 402 foreign keys, 650 checks, 16 exclusion 
 - `fn_check_driver_location_event()`
 - `fn_check_fare_totals()`
 - `fn_check_journal_balance()`
+- `fn_check_notification_transition()`
 - `fn_check_partner_membership()`
 - `fn_check_payment_allocation()`
 - `fn_check_promotion_redemption()`
@@ -287,6 +293,8 @@ _Generated counts: 171 primary keys, 402 foreign keys, 650 checks, 16 exclusion 
 - `fn_driver_document_valid(p_driver uuid, p_type uuid, p_on date, p_ignore_expiry boolean)`
 - `fn_driver_eligibility_blockers(p_driver uuid, p_on date)`
 - `fn_driver_location_default_rows()`
+- `fn_end_tracking_on_assignment_change()`
+- `fn_end_tracking_on_trip_change()`
 - `fn_end_tracking_sessions(p_trip_id uuid, p_reason text, p_actor uuid, p_note text)`
 - `fn_ensure_driver_location_partitions(p_months_ahead integer)`
 - `fn_forbid_child_change_when_locked()`

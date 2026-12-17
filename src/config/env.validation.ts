@@ -187,6 +187,34 @@ export const envValidationSchema = Joi.object({
   PAYMENT_RECONCILIATION_PAGE_SIZE: Joi.number().integer().min(10).max(100).default(100),
   PAYMENT_RECONCILIATION_MAX_PAGES: Joi.number().integer().min(1).max(200).default(20),
   DOCUMENT_RETENTION_DAYS: Joi.number().integer().min(1).max(36500).optional(),
+  // Phase 17 notifications. EVERYTHING external is OFF by default: with these defaults the app starts, creates no notification and contacts no provider.
+  // 'mock' providers are deterministic test doubles (rejected in production). Workers and the orchestrator are separate switches from the providers.
+  NOTIFICATION_ORCHESTRATOR_ENABLED: Joi.boolean().default(false),
+  NOTIFICATION_EVENTS_SINCE: Joi.string().isoDate().allow('').default(''),
+  NOTIFICATION_SCAN_LAG_SECONDS: Joi.number().integer().min(300).max(604800).default(3600),
+  NOTIFICATION_ORCHESTRATOR_BATCH: Joi.number().integer().min(1).max(200).default(20),
+  NOTIFICATION_EVENT_MAX_ATTEMPTS: Joi.number().integer().min(1).max(20).default(6),
+  NOTIFICATION_SOCKET_ENABLED: Joi.boolean().default(false),
+  NOTIFICATION_SOCKET_MAX_CONNECTIONS_PER_USER: Joi.number().integer().min(1).max(20).default(5),
+  NOTIFICATION_SOCKET_REVALIDATE_SECONDS: Joi.number().integer().min(5).max(600).default(30),
+  NOTIFICATION_PUSH_PROVIDER: Joi.string().valid('none', 'mock').default('none'),
+  NOTIFICATION_EMAIL_PROVIDER: Joi.string().valid('none', 'smtp', 'mock').default('none'),
+  NOTIFICATION_SMS_PROVIDER: Joi.string().valid('none', 'mock').default('none'),
+  NOTIFICATION_WHATSAPP_PROVIDER: Joi.string().valid('none', 'mock').default('none'),
+  NOTIFICATION_PUSH_WORKER_ENABLED: Joi.boolean().default(false),
+  NOTIFICATION_EMAIL_WORKER_ENABLED: Joi.boolean().default(false),
+  NOTIFICATION_SMS_WORKER_ENABLED: Joi.boolean().default(false),
+  NOTIFICATION_WHATSAPP_WORKER_ENABLED: Joi.boolean().default(false),
+  NOTIFICATION_RECOVERY_WORKER_ENABLED: Joi.boolean().default(false),
+  NOTIFICATION_RECOVERY_INTERVAL_SECONDS: Joi.number().integer().min(10).max(3600).default(60),
+  NOTIFICATION_EXTERNAL_DEFAULT_ALLOW: Joi.boolean().default(false),
+  NOTIFICATION_MAX_ATTEMPTS: Joi.number().integer().min(1).max(10).default(5),
+  NOTIFICATION_BACKOFF_BASE_MS: Joi.number().integer().min(1000).max(600000).default(30000),
+  NOTIFICATION_BACKOFF_MAX_MS: Joi.number().integer().min(1000).max(86400000).default(3600000),
+  NOTIFICATION_LEASE_SECONDS: Joi.number().integer().min(30).max(900).default(120),
+  NOTIFICATION_PROVIDER_TIMEOUT_MS: Joi.number().integer().min(1000).max(60000).default(15000),
+  NOTIFICATION_WORKER_CONCURRENCY: Joi.number().integer().min(1).max(50).default(5),
+  NOTIFICATION_ADMIN_RETRY_MAX: Joi.number().integer().min(1).max(10).default(3),
   TRUST_PROXY: Joi.string().allow('').default(''),
   DEFAULT_CURRENCY: Joi.string().length(3).uppercase().default('INR'),
   BUSINESS_TIMEZONE: Joi.string().default('Asia/Kolkata'),
@@ -209,6 +237,18 @@ export const envValidationSchema = Joi.object({
       if (v.PAYMENT_PROVIDER_MODE === 'live' && v.PAYMENT_LIVE_ENABLED !== true) {
         return helpers.message({ custom: 'live payments need PAYMENT_LIVE_ENABLED=true as an explicit second switch' });
       }
+    }
+    if (v.NODE_ENV === 'production' && ['NOTIFICATION_PUSH_PROVIDER', 'NOTIFICATION_EMAIL_PROVIDER', 'NOTIFICATION_SMS_PROVIDER', 'NOTIFICATION_WHATSAPP_PROVIDER'].some((k) => v[k] === 'mock')) {
+      return helpers.message({ custom: 'NOTIFICATION_*_PROVIDER=mock is a test double and cannot be used in production' });
+    }
+    if (v.NOTIFICATION_LEASE_SECONDS * 1000 < v.NOTIFICATION_PROVIDER_TIMEOUT_MS + 10000) {
+      return helpers.message({ custom: 'NOTIFICATION_LEASE_SECONDS must exceed NOTIFICATION_PROVIDER_TIMEOUT_MS by at least 10 seconds, or a claim could expire while the provider call is still running' });
+    }
+    if (v.NOTIFICATION_EMAIL_PROVIDER === 'smtp' && !(v.SMTP_HOST && v.SMTP_FROM)) {
+      return helpers.message({ custom: 'NOTIFICATION_EMAIL_PROVIDER=smtp requires SMTP_HOST and SMTP_FROM' });
+    }
+    if (v.NOTIFICATION_BACKOFF_MAX_MS < v.NOTIFICATION_BACKOFF_BASE_MS) {
+      return helpers.message({ custom: 'NOTIFICATION_BACKOFF_MAX_MS must be >= NOTIFICATION_BACKOFF_BASE_MS' });
     }
     if (v.NODE_ENV === 'production' && v.DOCUMENT_SCANNER_PROVIDER === 'test') {
       return helpers.message({ custom: "DOCUMENT_SCANNER_PROVIDER=test is a test double and cannot be used in production" });

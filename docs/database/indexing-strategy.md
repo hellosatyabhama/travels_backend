@@ -1,6 +1,6 @@
 # Indexing strategy
 
-_Generated counts: 732 indexes (147 unique, 8 spatial GiST)._
+_Generated counts: 746 indexes (148 unique, 8 spatial GiST)._
 
 ## Principles
 
@@ -184,9 +184,11 @@ _Generated counts: 732 indexes (147 unique, 8 spatial GiST)._
 | customer_status_history | `ix_customer_status_history_changed_by_fk` | `customer_status_history USING btree (changed_by)` |
 | customer_status_history | `ix_customer_status_history_customer_time` | `customer_status_history USING btree (customer_id, occurred_at DESC)` |
 | customer_status_history | `pk_customer_status_history` | `UNIQUE customer_status_history USING btree (id)` |
+| device_tokens | `ix_device_tokens_auth_session` | `device_tokens USING btree (auth_session_id) WHERE ((auth_session_id IS NOT NULL) AND (revoked_at IS NULL))` |
 | device_tokens | `ix_device_tokens_user_active` | `device_tokens USING btree (user_id) WHERE (revoked_at IS NULL)` |
 | device_tokens | `pk_device_tokens` | `UNIQUE device_tokens USING btree (id)` |
-| device_tokens | `uq_device_tokens_token_active` | `UNIQUE device_tokens USING btree (token) WHERE (revoked_at IS NULL)` |
+| device_tokens | `uq_device_tokens_hash_active` | `UNIQUE device_tokens USING btree (token_hash) WHERE ((revoked_at IS NULL) AND (token_hash IS NOT NULL))` |
+| device_tokens | `uq_device_tokens_user_device_active` | `UNIQUE device_tokens USING btree (user_id, device_id) WHERE ((revoked_at IS NULL) AND (device_id IS NOT NULL))` |
 | dispatch_attempts | `ix_dispatch_attempts_attempted_by_fk` | `dispatch_attempts USING btree (attempted_by)` |
 | dispatch_attempts | `ix_dispatch_attempts_candidate_driver_id_fk` | `dispatch_attempts USING btree (candidate_driver_id)` |
 | dispatch_attempts | `ix_dispatch_attempts_candidate_vehicle_id_fk` | `dispatch_attempts USING btree (candidate_vehicle_id)` |
@@ -353,20 +355,30 @@ _Generated counts: 732 indexes (147 unique, 8 spatial GiST)._
 | notification_delivery_attempts | `pk_notification_delivery_attempts` | `UNIQUE notification_delivery_attempts USING btree (id)` |
 | notification_delivery_attempts | `uq_notification_delivery_attempts_notification_attempt` | `UNIQUE notification_delivery_attempts USING btree (notification_id, attempt_number)` |
 | notification_delivery_attempts | `uq_notification_delivery_attempts_provider_reference` | `UNIQUE notification_delivery_attempts USING btree (provider, provider_reference) WHERE (provider_reference IS NOT NULL)` |
+| notification_event_ledger | `ix_notification_event_ledger_failed` | `notification_event_ledger USING btree (updated_at DESC) WHERE (outcome = 'failed'::text)` |
+| notification_event_ledger | `ix_notification_event_ledger_retry` | `notification_event_ledger USING btree (next_attempt_at) WHERE (outcome = 'retry'::text)` |
+| notification_event_ledger | `pk_notification_event_ledger` | `UNIQUE notification_event_ledger USING btree (outbox_event_id)` |
 | notification_events | `ix_notification_events_notification_time` | `notification_events USING btree (notification_id, occurred_at)` |
 | notification_events | `pk_notification_events` | `UNIQUE notification_events USING btree (id)` |
+| notification_orchestrator_state | `pk_notification_orchestrator_state` | `UNIQUE notification_orchestrator_state USING btree (id)` |
 | notification_preferences | `pk_notification_preferences` | `UNIQUE notification_preferences USING btree (id)` |
 | notification_preferences | `uq_notification_preferences_user_category_channel` | `UNIQUE notification_preferences USING btree (user_id, event_category, channel)` |
+| notification_template_versions | `ix_notification_template_versions_created_by_fk` | `notification_template_versions USING btree (created_by) WHERE (created_by IS NOT NULL)` |
+| notification_template_versions | `ix_notification_template_versions_published_by_fk` | `notification_template_versions USING btree (published_by) WHERE (published_by IS NOT NULL)` |
 | notification_template_versions | `pk_notification_template_versions` | `UNIQUE notification_template_versions USING btree (id)` |
 | notification_template_versions | `uq_notification_template_versions_one_published` | `UNIQUE notification_template_versions USING btree (template_id, language) WHERE (status = 'published'::text)` |
 | notification_template_versions | `uq_notification_template_versions_template_language_version` | `UNIQUE notification_template_versions USING btree (template_id, language, version_number)` |
 | notification_templates | `ix_notification_templates_event` | `notification_templates USING btree (event_type, channel)` |
 | notification_templates | `pk_notification_templates` | `UNIQUE notification_templates USING btree (id)` |
 | notification_templates | `uq_notification_templates_code_channel` | `UNIQUE notification_templates USING btree (code, channel)` |
+| notifications | `ix_notifications_attention` | `notifications USING btree (updated_at DESC) WHERE (managed AND (status = ANY (ARRAY['failed'::text, 'delivery_unknown'::text])))` |
 | notifications | `ix_notifications_booking` | `notifications USING btree (booking_id) WHERE (booking_id IS NOT NULL)` |
+| notifications | `ix_notifications_delivery_due` | `notifications USING btree (channel, next_attempt_at NULLS FIRST, created_at) WHERE (managed AND (channel <> 'in_app'::text) AND (status = ANY (ARRAY['pending'::text, 'queued'::text, 'retry_scheduled'::text])))` |
 | notifications | `ix_notifications_dispatchable` | `notifications USING btree (scheduled_for, created_at) WHERE (status = ANY (ARRAY['pending'::text, 'scheduled'::text]))` |
 | notifications | `ix_notifications_inbox` | `notifications USING btree (user_id, created_at DESC) WHERE (channel = 'in_app'::text)` |
+| notifications | `ix_notifications_inbox_category` | `notifications USING btree (user_id, category, created_at DESC, id DESC) WHERE (channel = 'in_app'::text)` |
 | notifications | `ix_notifications_outbox` | `notifications USING btree (outbox_event_id) WHERE (outbox_event_id IS NOT NULL)` |
+| notifications | `ix_notifications_processing_lease` | `notifications USING btree (locked_until) WHERE (managed AND (status = 'processing'::text))` |
 | notifications | `ix_notifications_template_version_id_fk` | `notifications USING btree (template_version_id)` |
 | notifications | `ix_notifications_trip_id_fk` | `notifications USING btree (trip_id)` |
 | notifications | `ix_notifications_unread` | `notifications USING btree (user_id) WHERE ((channel = 'in_app'::text) AND (read_at IS NULL))` |
@@ -375,6 +387,7 @@ _Generated counts: 732 indexes (147 unique, 8 spatial GiST)._
 | outbox_events | `idx_outbox_aggregate` | `outbox_events USING btree (aggregate_type, aggregate_id)` |
 | outbox_events | `idx_outbox_pending` | `outbox_events USING btree (available_at, created_at) WHERE ((status)::text = 'pending'::text)` |
 | outbox_events | `idx_outbox_pending_type` | `outbox_events USING btree (event_type, created_at) WHERE ((status)::text = 'pending'::text)` |
+| outbox_events | `ix_outbox_events_type_created` | `outbox_events USING btree (event_type, created_at)` |
 | outbox_events | `outbox_events_pkey` | `UNIQUE outbox_events USING btree (id)` |
 | package_exclusions | `ix_package_exclusions_package_id_fk` | `package_exclusions USING btree (package_id)` |
 | package_exclusions | `pk_package_exclusions` | `UNIQUE package_exclusions USING btree (id)` |
@@ -654,6 +667,7 @@ _Generated counts: 732 indexes (147 unique, 8 spatial GiST)._
 | tracking_sessions | `ix_tracking_sessions_driver_status` | `tracking_sessions USING btree (driver_id, status)` |
 | tracking_sessions | `ix_tracking_sessions_ended_by_fk` | `tracking_sessions USING btree (ended_by)` |
 | tracking_sessions | `ix_tracking_sessions_legal_document_id_fk` | `tracking_sessions USING btree (legal_document_id)` |
+| tracking_sessions | `ix_tracking_sessions_resume_approved_by_fk` | `tracking_sessions USING btree (resume_approved_by)` |
 | tracking_sessions | `ix_tracking_sessions_resumed_from_session_id_fk` | `tracking_sessions USING btree (resumed_from_session_id)` |
 | tracking_sessions | `ix_tracking_sessions_vehicle_id_fk` | `tracking_sessions USING btree (vehicle_id)` |
 | tracking_sessions | `pk_tracking_sessions` | `UNIQUE tracking_sessions USING btree (id)` |

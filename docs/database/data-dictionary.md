@@ -286,7 +286,7 @@ Driver+vehicle assignment history per booking. Overlapping active assignments ar
 - `ex_booking_assignments_driver_no_overlap` (exclusion): `EXCLUDE USING gist (driver_id WITH =, period WITH &&) WHERE ((status = ANY (ARRAY['offered'::text, 'accepted'::text])))`
 - `ex_booking_assignments_vehicle_no_overlap` (exclusion): `EXCLUDE USING gist (vehicle_id WITH =, period WITH &&) WHERE ((status = ANY (ARRAY['offered'::text, 'accepted'::text])))`
 
-**Triggers:** `trg_booking_assignments_eligibility`, `trg_booking_assignments_transition`, `trg_booking_assignments_updated_at`
+**Triggers:** `trg_booking_assignments_eligibility`, `trg_booking_assignments_end_tracking`, `trg_booking_assignments_transition`, `trg_booking_assignments_updated_at`
 
 ## `booking_cancellations`
 
@@ -1076,7 +1076,7 @@ Registered push device tokens; revoked rather than deleted.
 | id | uuid | no | gen_random_uuid() | PK |
 | user_id | uuid | no |  | FK to users |
 | platform | text | no |  |  |
-| token | text | no |  |  |
+| token | text | yes |  |  |
 | device_id | varchar(200) | yes |  |  |
 | app_version | varchar(40) | yes |  |  |
 | last_seen_at | timestamptz | no | now() |  |
@@ -1084,12 +1084,19 @@ Registered push device tokens; revoked rather than deleted.
 | revoked_reason | varchar(100) | yes |  |  |
 | created_at | timestamptz | no | now() |  |
 | updated_at | timestamptz | no | now() |  |
+| token_encrypted | text | yes |  |  |
+| token_last4 | varchar(4) | yes |  |  |
+| token_hash | bpchar(64) | yes |  |  |
+| provider | varchar(20) | no | 'fcm'::character varying |  |
+| auth_session_id | uuid | yes |  | FK to user_sessions |
 
 **Constraints**
 
+- `ck_device_tokens_no_plaintext_for_new` (check): `CHECK (((token IS NULL) OR (revoked_at IS NOT NULL)))`
 - `ck_device_tokens_platform` (check): `CHECK ((platform = ANY (ARRAY['android'::text, 'ios'::text, 'web'::text])))`
+- `ck_device_tokens_protected` (check): `CHECK (((token IS NOT NULL) OR ((token_encrypted IS NOT NULL) AND (token_hash IS NOT NULL))))`
+- `ck_device_tokens_provider` (check): `CHECK (((provider)::text = ANY ((ARRAY['fcm'::character varying, 'apns'::character varying, 'webpush'::character varying])::text[])))`
 - `ck_device_tokens_revocation_pair` (check): `CHECK (((revoked_at IS NULL) = (revoked_reason IS NULL)))`
-- `ck_device_tokens_token_length` (check): `CHECK ((length(token) >= 20))`
 
 **Triggers:** `trg_device_tokens_updated_at`
 
@@ -2107,9 +2114,35 @@ Per-attempt delivery results and provider references (safe retries).
 **Constraints**
 
 - `ck_notification_delivery_attempts_attempt_number_pos` (check): `CHECK ((attempt_number > 0))`
-- `ck_notification_delivery_attempts_status` (check): `CHECK ((status = ANY (ARRAY['queued'::text, 'sent'::text, 'delivered'::text, 'failed'::text, 'bounced'::text])))`
+- `ck_notification_delivery_attempts_status` (check): `CHECK ((status = ANY (ARRAY['queued'::text, 'accepted'::text, 'sent'::text, 'delivered'::text, 'failed'::text, 'bounced'::text, 'unknown'::text])))`
 
 **Triggers:** `trg_notification_delivery_attempts_updated_at`
+
+## `notification_event_ledger`
+
+One row per outbox event handled by the notification orchestrator (idempotent processing marker, retry state for poison events).
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| outbox_event_id | uuid | no |  | PK; FK to outbox_events |
+| event_type | varchar(150) | no |  |  |
+| outcome | text | no |  |  |
+| notifications_created | int4 | no | 0 |  |
+| attempts | int4 | no | 0 |  |
+| next_attempt_at | timestamptz | yes |  |  |
+| last_error_code | varchar(100) | yes |  |  |
+| processed_at | timestamptz | yes |  |  |
+| created_at | timestamptz | no | now() |  |
+| updated_at | timestamptz | no | now() |  |
+
+**Constraints**
+
+- `ck_notification_event_ledger_attempts_nonneg` (check): `CHECK ((attempts >= 0))`
+- `ck_notification_event_ledger_notifications_created_nonneg` (check): `CHECK ((notifications_created >= 0))`
+- `ck_notification_event_ledger_outcome` (check): `CHECK ((outcome = ANY (ARRAY['processed'::text, 'skipped'::text, 'retry'::text, 'failed'::text])))`
+- `ck_notification_event_ledger_retry_has_next` (check): `CHECK (((outcome <> 'retry'::text) OR (next_attempt_at IS NOT NULL)))`
+
+**Triggers:** `trg_notification_event_ledger_updated_at`
 
 ## `notification_events`
 
@@ -2128,6 +2161,25 @@ Append-only lifecycle events of a notification (queued, delivered, opened ...).
 - `ck_notification_events_event_type` (check): `CHECK ((event_type = ANY (ARRAY['created'::text, 'queued'::text, 'sent'::text, 'delivered'::text, 'opened'::text, 'clicked'::text, 'failed'::text, 'read'::text, 'bounced'::text])))`
 
 **Triggers:** `trg_notification_events_append_only`
+
+## `notification_orchestrator_state`
+
+Single-row activation boundary and scan window of the notification orchestrator (no historical replay).
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| id | int2 | no | 1 | PK |
+| activated_at | timestamptz | no |  |  |
+| scan_from | timestamptz | no |  |  |
+| created_at | timestamptz | no | now() |  |
+| updated_at | timestamptz | no | now() |  |
+
+**Constraints**
+
+- `ck_notification_orchestrator_state_scan_from` (check): `CHECK ((scan_from >= activated_at))`
+- `ck_notification_orchestrator_state_singleton` (check): `CHECK ((id = 1))`
+
+**Triggers:** `trg_notification_orchestrator_state_updated_at`
 
 ## `notification_preferences`
 
@@ -2165,6 +2217,9 @@ Localised, versioned template bodies. At most one published version per template
 | published_at | timestamptz | yes |  |  |
 | created_at | timestamptz | no | now() |  |
 | updated_at | timestamptz | no | now() |  |
+| provider_template_ref | varchar(150) | yes |  |  |
+| created_by | uuid | yes |  | FK to users |
+| published_by | uuid | yes |  | FK to users |
 
 **Constraints**
 
@@ -2220,13 +2275,29 @@ Notification instances per recipient and channel. dedupe_key prevents duplicate 
 | outbox_event_id | uuid | yes |  | FK to outbox_events |
 | created_at | timestamptz | no | now() |  |
 | updated_at | timestamptz | no | now() |  |
+| managed | bool | no | false |  |
+| classification | varchar(20) | yes |  |  |
+| category | varchar(40) | yes |  |  |
+| locale | varchar(10) | yes |  |  |
+| attempt_count | int4 | no | 0 |  |
+| manual_retry_count | int4 | no | 0 |  |
+| next_attempt_at | timestamptz | yes |  |  |
+| locked_until | timestamptz | yes |  |  |
+| last_error_code | varchar(100) | yes |  |  |
+| suppressed_reason | varchar(100) | yes |  |  |
 
 **Constraints**
 
+- `ck_notifications_attempt_count_nonneg` (check): `CHECK ((attempt_count >= 0))`
 - `ck_notifications_channel` (check): `CHECK ((channel = ANY (ARRAY['in_app'::text, 'email'::text, 'push'::text, 'sms'::text, 'whatsapp'::text])))`
-- `ck_notifications_status` (check): `CHECK ((status = ANY (ARRAY['pending'::text, 'scheduled'::text, 'sent'::text, 'delivered'::text, 'failed'::text, 'cancelled'::text])))`
+- `ck_notifications_classification` (check): `CHECK (((classification IS NULL) OR ((classification)::text = ANY ((ARRAY['transactional'::character varying, 'operational'::character varying, 'security'::character varying, 'safety'::character varying, 'marketing'::character varying])::text[]))))`
+- `ck_notifications_managed_has_classification` (check): `CHECK (((NOT managed) OR ((classification IS NOT NULL) AND (category IS NOT NULL) AND (dedupe_key IS NOT NULL))))`
+- `ck_notifications_manual_retry_count_nonneg` (check): `CHECK ((manual_retry_count >= 0))`
+- `ck_notifications_read_in_app_only` (check): `CHECK (((read_at IS NULL) OR (channel = 'in_app'::text)))`
+- `ck_notifications_retry_has_next` (check): `CHECK (((status <> 'retry_scheduled'::text) OR (next_attempt_at IS NOT NULL)))`
+- `ck_notifications_status` (check): `CHECK ((status = ANY (ARRAY['pending'::text, 'scheduled'::text, 'queued'::text, 'processing'::text, 'sent'::text, 'delivered'::text, 'retry_scheduled'::text, 'failed'::text, 'delivery_unknown'::text, 'suppressed'::text, 'cancelled'::text])))`
 
-**Triggers:** `trg_notifications_updated_at`
+**Triggers:** `trg_notifications_transition`, `trg_notifications_updated_at`
 
 ## `outbox_events`
 
@@ -4015,6 +4086,8 @@ Defined period during which a driver shares location for one trip, bound to the 
 | ended_reason | text | yes |  |  |
 | ended_note | varchar(500) | yes |  |  |
 | ended_by | uuid | yes |  | FK to users |
+| resume_approved_at | timestamptz | yes |  |  |
+| resume_approved_by | uuid | yes |  | FK to users |
 
 **Constraints**
 
@@ -4023,6 +4096,7 @@ Defined period during which a driver shares location for one trip, bound to the 
 - `ck_tracking_sessions_ended_note_required` (check): `CHECK (((ended_reason IS NULL) OR (ended_reason <> ALL (ARRAY['privacy_stop'::text, 'consent_withdrawn'::text, 'operator_closed'::text])) OR (ended_note IS NOT NULL)))`
 - `ck_tracking_sessions_ended_reason` (check): `CHECK ((ended_reason = ANY (ARRAY['privacy_stop'::text, 'consent_withdrawn'::text, 'trip_completed'::text, 'trip_cancelled'::text, 'trip_interrupted'::text, 'trip_no_show'::text, 'assignment_withdrawn'::text, 'assignment_replaced'::text, 'booking_cancelled'::text, 'booking_rescheduled'::text, 'session_revoked'::text, 'operator_closed'::text])))`
 - `ck_tracking_sessions_no_self_resume` (check): `CHECK (((resumed_from_session_id IS NULL) OR (resumed_from_session_id <> id)))`
+- `ck_tracking_sessions_resume_approval` (check): `CHECK ((((resume_approved_at IS NULL) OR (COALESCE(ended_reason, ''::text) = 'privacy_stop'::text)) AND ((resume_approved_by IS NULL) OR (resume_approved_at IS NOT NULL))))`
 - `ck_tracking_sessions_status` (check): `CHECK ((status = ANY (ARRAY['active'::text, 'paused'::text, 'ended'::text])))`
 
 **Triggers:** `trg_tracking_sessions_guard`, `trg_tracking_sessions_transition`, `trg_tracking_sessions_updated_at`
@@ -4240,7 +4314,7 @@ Trip execution aggregate, independent of booking and payment state. One per book
 - `ck_trips_trip_status` (check): `CHECK ((trip_status = ANY (ARRAY['scheduled'::text, 'driver_assigned'::text, 'driver_accepted'::text, 'driver_en_route'::text, 'driver_arrived'::text, 'in_progress'::text, 'completed'::text, 'cancelled'::text, 'interrupted'::text, 'no_show'::text])))`
 - `ck_trips_waiting_minutes_nonneg` (check): `CHECK ((waiting_minutes >= 0))`
 
-**Triggers:** `trg_trips_assignment_booking`, `trg_trips_transition`, `trg_trips_updated_at`
+**Triggers:** `trg_trips_assignment_booking`, `trg_trips_end_tracking`, `trg_trips_transition`, `trg_trips_updated_at`
 
 ## `user_credentials`
 
