@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
 import { CleanText } from '../../customers/dto/transforms';
+import { MINOR } from '../../../common/swagger/minor-units';
 
 /** Instants must carry an explicit offset (`Z` or `+05:30`): a time without one would be guessed. */
 const WITH_OFFSET = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/;
@@ -32,15 +33,15 @@ export class FareLineDto {
   @ApiProperty({ description: 'false = shown for transparency only, not part of totalMinor.' }) countsTowardTotal: boolean;
   @ApiProperty() description: string;
   @ApiProperty({ example: '120.50', description: 'Decimal string.' }) quantity: string;
-  @ApiProperty({ description: 'Paise.' }) unitAmountMinor: number;
-  @ApiProperty({ description: 'Paise; negative for a discount.' }) amountMinor: number;
+  @ApiProperty({ ...MINOR, description: 'Paise.' }) unitAmountMinor: number;
+  @ApiProperty({ ...MINOR, description: 'Paise; negative for a discount.' }) amountMinor: number;
 }
 export class FareDto {
   @ApiProperty({ example: 'INR' }) currency: string;
-  @ApiProperty({ description: 'Paise (integer minor units). Never a decimal.' }) subtotalMinor: number;
-  @ApiProperty({ description: 'Paise.' }) discountMinor: number;
-  @ApiProperty({ description: 'Paise.' }) taxMinor: number;
-  @ApiProperty({ description: 'Paise. = subtotalMinor - discountMinor + taxMinor' }) totalMinor: number;
+  @ApiProperty({ ...MINOR, description: 'Paise (integer minor units). Never a decimal.' }) subtotalMinor: number;
+  @ApiProperty({ ...MINOR, description: 'Paise.' }) discountMinor: number;
+  @ApiProperty({ ...MINOR, description: 'Paise.' }) taxMinor: number;
+  @ApiProperty({ ...MINOR, description: 'Paise. = subtotalMinor - discountMinor + taxMinor' }) totalMinor: number;
   @ApiProperty({ type: [FareLineDto] }) lines: FareLineDto[];
 }
 export class CategoryCardDto {

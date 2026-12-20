@@ -70,11 +70,11 @@ export class TariffVersionFieldsDto {
 }
 export class CreateTariffVersionDto extends TariffVersionFieldsDto {
   @ApiProperty({ description: 'ISO-8601 instant from which the version applies.' }) @IsISO8601() effectiveFrom: string;
-  @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsISO8601() effectiveUntil?: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) @IsOptional() @IsISO8601() effectiveUntil?: string | null;
 }
 export class UpdateTariffVersionDto extends TariffVersionFieldsDto {
   @ApiPropertyOptional() @IsOptional() @IsISO8601() effectiveFrom?: string;
-  @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsISO8601() effectiveUntil?: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) @IsOptional() @IsISO8601() effectiveUntil?: string | null;
 }
 export class TariffVersionDto {
   @ApiProperty() id: string; @ApiProperty() tariffPlanId: string; @ApiProperty() versionNumber: number;
@@ -101,7 +101,7 @@ export class CreateTaxRateDto {
   @ApiProperty({ example: 500, minimum: 0, maximum: 10000, description: 'Rate in basis points (100 = 1%). The platform ships no rate: it comes from the business and its tax adviser.' }) @Type(() => Number) @IsInt() @Min(0) @Max(10000) rateBps: number;
   @ApiPropertyOptional() @IsOptional() @IsString() @Matches(/^[0-9]{4,8}$/) hsnSacCode?: string;
   @ApiProperty({ example: '2030-04-01', description: 'Calendar date (Asia/Kolkata).' }) @Matches(/^\d{4}-\d{2}-\d{2}$/) effectiveFrom: string;
-  @ApiPropertyOptional({ nullable: true }) @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/) effectiveUntil?: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/) effectiveUntil?: string | null;
 }
 export class TaxRateQuery extends AdminListQuery {
   @ApiPropertyOptional({ enum: ['draft', 'active', 'retired'] }) @IsOptional() @IsIn(['draft', 'active', 'retired']) status?: 'draft' | 'active' | 'retired';

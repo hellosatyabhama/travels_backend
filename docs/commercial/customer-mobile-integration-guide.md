@@ -1,5 +1,8 @@
 # Customer mobile app — Phase 12 integration guide
 
+> **Superseded for integration work:** the complete, tested customer API contract (envelopes, service areas, places filter, search, quotation, booking, errors) is `docs/integration/customer-app-api-contract.md`. Where the two differ, that document is correct.
+
+
 Covers **only endpoints that exist today** (Phase 12). Ids, amounts and tokens below are synthetic placeholders — never real credentials.
 **The flow stops at "quotation created". Booking, payment and vehicle allocation arrive in Phases 13–14; do not present a quotation as a confirmed booking.**
 

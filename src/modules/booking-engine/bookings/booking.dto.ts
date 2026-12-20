@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsIn, IsISO8601, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
 import { CleanText } from '../../customers/dto/transforms';
 import { AdminListQuery } from '../../commercial/common';
+import { MINOR } from '../../../common/swagger/minor-units';
 
 export const BOOKING_STATUSES = ['draft', 'pending_payment', 'awaiting_confirmation', 'confirmed', 'completed', 'cancelled', 'expired', 'no_show'] as const;
 export const PAYMENT_STATUSES = ['unpaid', 'partially_paid', 'paid', 'refund_pending', 'partially_refunded', 'refunded'] as const;
@@ -39,12 +40,12 @@ export class BookingStopDto {
   @ApiProperty() sequence: number; @ApiProperty({ enum: ['pickup', 'stop', 'drop', 'return_pickup'] }) type: string; @ApiProperty() address: string; @ApiProperty({ type: String, nullable: true }) plannedAt: string | null;
 }
 export class BookingFareLineDto {
-  @ApiProperty() description: string; @ApiProperty({ enum: ['charge', 'discount', 'tax'] }) kind: string; @ApiProperty({ description: 'Paise.' }) amountMinor: number; @ApiProperty() countsTowardTotal: boolean;
+  @ApiProperty() description: string; @ApiProperty({ enum: ['charge', 'discount', 'tax'] }) kind: string; @ApiProperty({ ...MINOR, description: 'Paise.' }) amountMinor: number; @ApiProperty() countsTowardTotal: boolean;
 }
 export class CancellationTierDto {
   @ApiProperty() fromHoursBeforePickup: number; @ApiProperty({ type: Number, nullable: true }) untilHoursBeforePickup: number | null;
   @ApiProperty({ enum: ['none', 'flat', 'percent_of_total', 'percent_of_paid'] }) chargeType: string;
-  @ApiProperty({ type: Number, nullable: true, description: 'Paise (flat charges).' }) chargeAmountMinor: number | null; @ApiProperty({ type: Number, nullable: true, description: 'Basis points.' }) chargeBps: number | null;
+  @ApiProperty({ ...MINOR, nullable: true, description: 'Paise (flat charges).' }) chargeAmountMinor: number | null; @ApiProperty({ type: Number, nullable: true, description: 'Basis points.' }) chargeBps: number | null;
   @ApiProperty({ description: 'Share of the amount paid (after the charge) that is refundable, basis points.' }) refundableBps: number;
 }
 export class BookingHoldDto {
@@ -54,14 +55,14 @@ export class BookingHoldDto {
 export class BookingCancellationDto {
   @ApiProperty() id: string; @ApiProperty() reasonCode: string; @ApiProperty() cancelledBy: string; @ApiProperty() cancelledAt: string;
   @ApiProperty({ description: 'Hours between the cancellation and the pickup.' }) hoursBeforePickup: number;
-  @ApiProperty({ description: 'Paise kept as the cancellation charge.' }) chargeMinor: number; @ApiProperty({ description: 'Paise eligible for refund. A refund is NOT executed by this phase.' }) refundableMinor: number;
+  @ApiProperty({ ...MINOR, description: 'Paise kept as the cancellation charge.' }) chargeMinor: number; @ApiProperty({ ...MINOR, description: 'Paise eligible for refund. A refund is NOT executed by this phase.' }) refundableMinor: number;
   @ApiProperty({ enum: ['full', 'partial', 'none'] }) refundEligibility: string; @ApiProperty() status: string;
 }
 export class BookingChangeDto {
   @ApiProperty() id: string; @ApiProperty() changeType: string;
   @ApiProperty({ enum: ['quoted', 'pending_payment', 'pending_approval', 'approved', 'applied', 'rejected', 'failed', 'expired', 'cancelled'] }) status: string;
   @ApiProperty() originalPickupAt: string; @ApiProperty() newPickupAt: string;
-  @ApiProperty({ description: 'Paise the customer must pay before the change applies (0 = applied immediately).' }) amountDueMinor: number; @ApiProperty({ type: String, nullable: true }) expiresAt: string | null;
+  @ApiProperty({ ...MINOR, description: 'Paise the customer must pay before the change applies (0 = applied immediately).' }) amountDueMinor: number; @ApiProperty({ type: String, nullable: true }) expiresAt: string | null;
   @ApiProperty() createdAt: string; @ApiProperty({ type: String, nullable: true }) appliedAt: string | null;
 }
 export class BookingDto {
@@ -70,9 +71,9 @@ export class BookingDto {
   @ApiProperty() quoteId: string; @ApiProperty() serviceTypeId: string; @ApiProperty() serviceAreaId: string; @ApiProperty() vehicleCategoryId: string;
   @ApiProperty() passengerCount: number; @ApiProperty() largeLuggageCount: number; @ApiProperty() smallLuggageCount: number;
   @ApiProperty() pickupAt: string; @ApiProperty() endAt: string; @ApiProperty({ example: 'Asia/Kolkata' }) businessTimezone: string;
-  @ApiProperty() currency: string; @ApiProperty({ description: 'Paise.' }) subtotalMinor: number; @ApiProperty({ description: 'Paise.' }) discountMinor: number; @ApiProperty({ description: 'Paise.' }) taxMinor: number; @ApiProperty({ description: 'Paise.' }) totalMinor: number;
-  @ApiProperty({ description: 'Paise payable now to secure the booking (the advance fixed by the quotation).' }) amountDueNowMinor: number;
-  @ApiProperty({ description: 'Paise captured and allocated to this booking so far.' }) paidMinor: number; @ApiProperty({ description: 'total - paid, never below 0.' }) outstandingMinor: number;
+  @ApiProperty() currency: string; @ApiProperty({ ...MINOR, description: 'Paise.' }) subtotalMinor: number; @ApiProperty({ ...MINOR, description: 'Paise.' }) discountMinor: number; @ApiProperty({ ...MINOR, description: 'Paise.' }) taxMinor: number; @ApiProperty({ ...MINOR, description: 'Paise.' }) totalMinor: number;
+  @ApiProperty({ ...MINOR, description: 'Paise payable now to secure the booking (the advance fixed by the quotation).' }) amountDueNowMinor: number;
+  @ApiProperty({ ...MINOR, description: 'Paise captured and allocated to this booking so far.' }) paidMinor: number; @ApiProperty({ ...MINOR, description: 'total - paid, never below 0.' }) outstandingMinor: number;
   @ApiProperty({ type: String, nullable: true, description: 'Pay by this instant (the inventory hold expiry) or the booking lapses. Null once the booking is no longer awaiting payment.' }) paymentDeadline: string | null;
   @ApiProperty({ type: BookingHoldDto, nullable: true }) hold: BookingHoldDto | null;
   @ApiProperty({ type: String, nullable: true }) specialInstructions: string | null;
@@ -97,11 +98,11 @@ export class AdminBookingDto extends BookingDto {
 }
 export class AdminBookingSummaryDto {
   @ApiProperty() id: string; @ApiProperty() bookingNumber: string; @ApiProperty() status: string; @ApiProperty() paymentStatus: string; @ApiProperty() customerId: string;
-  @ApiProperty() vehicleCategoryId: string; @ApiProperty() serviceAreaId: string; @ApiProperty() pickupAt: string; @ApiProperty({ description: 'Paise.' }) totalMinor: number; @ApiProperty() createdAt: string;
+  @ApiProperty() vehicleCategoryId: string; @ApiProperty() serviceAreaId: string; @ApiProperty() pickupAt: string; @ApiProperty({ ...MINOR, description: 'Paise.' }) totalMinor: number; @ApiProperty() createdAt: string;
 }
 export class CancellationPreviewDto {
   @ApiProperty() bookingId: string; @ApiProperty() cancellable: boolean; @ApiProperty({ type: String, nullable: true, description: 'Why not, when cancellable is false.' }) reason: string | null;
-  @ApiProperty() hoursBeforePickup: number; @ApiProperty() paidMinor: number; @ApiProperty() chargeMinor: number; @ApiProperty() refundableMinor: number;
+  @ApiProperty() hoursBeforePickup: number; @ApiProperty(MINOR) paidMinor: number; @ApiProperty(MINOR) chargeMinor: number; @ApiProperty(MINOR) refundableMinor: number;
   @ApiProperty({ enum: ['full', 'partial', 'none'] }) refundEligibility: string;
   @ApiProperty({ description: 'Always true: this is an estimate from the frozen policy. No refund is executed by this phase.' }) estimate: boolean;
 }

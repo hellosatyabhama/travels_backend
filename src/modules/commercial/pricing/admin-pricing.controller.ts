@@ -22,7 +22,7 @@ class AdminQuoteSummaryDto {
 const AdminQuotePage = PagedDto(AdminQuoteSummaryDto, 'AdminQuotePage');
 class AdminQuoteDto {
   @ApiProperty() id: string; @ApiProperty() status: string; @ApiProperty() customerId: string; @ApiProperty() tariffVersionId: string; @ApiProperty() cancellationPolicyVersionId: string;
-  @ApiProperty({ description: 'The immutable pricing snapshot: tariff version and hash, tax treatment, promotion, policies, legs and every fare line.' }) pricingSnapshot: Record<string, unknown>;
+  @ApiProperty({ type: 'object', additionalProperties: true, description: 'The immutable pricing snapshot (free-form JSON, versioned by its hash): tariff version and hash, tax treatment, promotion, policies, legs and every fare line.' }) pricingSnapshot: Record<string, unknown>;
   @ApiProperty({ description: 'Paise.' }) totalMinor: number; @ApiProperty() priceHash: string; @ApiProperty() expiresAt: string;
 }
 

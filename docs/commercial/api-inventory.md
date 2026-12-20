@@ -65,7 +65,8 @@ This table is generated from the controller decorators (67 routes; 16 require st
 | GET | `/v1/admin/quotes` | quotes:read | no | List quotations |
 | GET | `/v1/admin/quotes/{id}` | quotes:read | no | Get a quotation with its pricing snapshot |
 | GET | `/v1/catalogue/service-types` | any of quotes:create, catalogue:read | no | Active service types |
-| GET | `/v1/catalogue/places` | any of quotes:create, catalogue:read | no | Search public places (airports, stations, landmarks) |
+| GET | `/v1/catalogue/service-areas` | any of quotes:create, catalogue:read | no | Active service areas (id, code, name, city, state, timezone, minimum lead time) |
+| GET | `/v1/catalogue/places` | any of quotes:create, catalogue:read | no | Search public places (airports, stations, landmarks); optional `serviceAreaId` keeps the places an active area covers (pickup discovery only) |
 | GET | `/v1/catalogue/packages` | any of quotes:create, catalogue:read | no | Active travel packages |
 | GET | `/v1/catalogue/vehicle-categories` | any of quotes:create, catalogue:read | no | Vehicle categories that can be offered |
 | POST | `/v1/search` | any of quotes:create, catalogue:read | no | Search offerable categories with a price indication |

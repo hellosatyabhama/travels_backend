@@ -11,16 +11,16 @@ export const MAX_MINOR = 1_000_000_000_000;
 /** One tier: it applies when the hours between the request and the pickup are in [minHoursBeforePickup, maxHoursBeforePickup). */
 export class PolicyRuleInDto {
   @ApiProperty({ minimum: 0, description: 'Lower bound in hours before pickup (inclusive).' }) @Type(() => Number) @IsInt() @Min(0) @Max(100000) minHoursBeforePickup: number;
-  @ApiPropertyOptional({ nullable: true, description: 'Upper bound in hours (exclusive). Null for the last, open-ended tier.' }) @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100000) maxHoursBeforePickup?: number | null;
+  @ApiPropertyOptional({ type: Number, nullable: true, description: 'Upper bound in hours (exclusive). Null for the last, open-ended tier.' }) @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100000) maxHoursBeforePickup?: number | null;
   @ApiPropertyOptional({ enum: ['none', 'flat', 'percent_of_total', 'percent_of_paid'], description: 'Cancellation only.' }) @IsOptional() @IsIn(['none', 'flat', 'percent_of_total', 'percent_of_paid']) chargeType?: string;
   @ApiPropertyOptional({ type: Number, nullable: true, description: 'Cancellation, flat charge in paise.' }) @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(MAX_MINOR) chargeAmountMinor?: number | null;
-  @ApiPropertyOptional({ nullable: true, description: 'Cancellation, percentage charge in basis points (0-10000).' }) @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(10000) chargeBps?: number | null;
+  @ApiPropertyOptional({ type: Number, nullable: true, description: 'Cancellation, percentage charge in basis points (0-10000).' }) @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(10000) chargeBps?: number | null;
   @ApiPropertyOptional({ description: 'Cancellation: share of the amount paid (after the charge) that is refundable, in basis points.' }) @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(10000) refundableBps?: number;
   @ApiPropertyOptional({ description: 'Rescheduling only: whether a change is permitted in this tier.' }) @IsOptional() @IsBoolean() isAllowed?: boolean;
   @ApiPropertyOptional({ enum: ['none', 'flat', 'percent_of_total'], description: 'Rescheduling only.' }) @IsOptional() @IsIn(['none', 'flat', 'percent_of_total']) feeType?: string;
   @ApiPropertyOptional({ type: Number, nullable: true, description: 'Rescheduling, flat fee in paise.' }) @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(MAX_MINOR) feeAmountMinor?: number | null;
-  @ApiPropertyOptional({ nullable: true, description: 'Rescheduling, percentage fee in basis points.' }) @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(10000) feeBps?: number | null;
-  @ApiPropertyOptional({ nullable: true, description: 'Rescheduling: how many changes one booking may have in total. Null = unlimited.' }) @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) maxReschedules?: number | null;
+  @ApiPropertyOptional({ type: Number, nullable: true, description: 'Rescheduling, percentage fee in basis points.' }) @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(10000) feeBps?: number | null;
+  @ApiPropertyOptional({ type: Number, nullable: true, description: 'Rescheduling: how many changes one booking may have in total. Null = unlimited.' }) @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) maxReschedules?: number | null;
 }
 
 export class CreatePolicyDefinitionDto {
@@ -32,14 +32,14 @@ export class CreatePolicyDefinitionDto {
 
 export class CreatePolicyVersionDto {
   @ApiProperty({ description: 'Start of validity (ISO-8601 with an offset).' }) @IsISO8601({ strict: true }) effectiveFrom: string;
-  @ApiPropertyOptional({ nullable: true, description: 'End of validity (exclusive); null = open-ended.' }) @IsOptional() @IsISO8601({ strict: true }) effectiveUntil?: string | null;
-  @ApiPropertyOptional({ nullable: true, description: 'Text the customer acknowledges when booking.' }) @IsOptional() @CleanText() @IsString() @MaxLength(4000) acknowledgementText?: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true, description: 'End of validity (exclusive); null = open-ended.' }) @IsOptional() @IsISO8601({ strict: true }) effectiveUntil?: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true, description: 'Text the customer acknowledges when booking.' }) @IsOptional() @CleanText() @IsString() @MaxLength(4000) acknowledgementText?: string | null;
   @ApiProperty({ type: [PolicyRuleInDto] }) @IsArray() @ArrayMinSize(1) @ArrayMaxSize(20) @ValidateNested({ each: true }) @Type(() => PolicyRuleInDto) rules: PolicyRuleInDto[];
 }
 export class UpdatePolicyVersionDto {
   @ApiPropertyOptional() @IsOptional() @IsISO8601({ strict: true }) effectiveFrom?: string;
-  @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsISO8601({ strict: true }) effectiveUntil?: string | null;
-  @ApiPropertyOptional({ nullable: true }) @IsOptional() @CleanText() @IsString() @MaxLength(4000) acknowledgementText?: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) @IsOptional() @IsISO8601({ strict: true }) effectiveUntil?: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) @IsOptional() @CleanText() @IsString() @MaxLength(4000) acknowledgementText?: string | null;
   @ApiPropertyOptional({ type: [PolicyRuleInDto], description: 'When sent, replaces every rule of the draft.' }) @IsOptional() @IsArray() @ArrayMinSize(1) @ArrayMaxSize(20) @ValidateNested({ each: true }) @Type(() => PolicyRuleInDto) rules?: PolicyRuleInDto[];
 }
 export class RetirePolicyVersionDto {

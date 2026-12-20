@@ -17,11 +17,11 @@ const PlacePage = PagedDto(PlaceDto, 'PlacePage');
 const RoutePage = PagedDto(RouteDto, 'RoutePage');
 const PackagePage = PagedDto(PackageDto, 'PackagePage');
 class StateDto {
-  @ApiProperty() id: string; @ApiProperty() name: string; @ApiProperty({ nullable: true }) code: string | null; @ApiProperty({ nullable: true }) gstStateCode: string | null; @ApiProperty() isActive: boolean;
+  @ApiProperty() id: string; @ApiProperty() name: string; @ApiProperty({ type: String, nullable: true }) code: string | null; @ApiProperty({ type: String, nullable: true }) gstStateCode: string | null; @ApiProperty() isActive: boolean;
 }
 class CityDto {
   @ApiProperty() id: string; @ApiProperty() stateId: string; @ApiProperty() name: string; @ApiProperty() timezone: string; @ApiProperty() isActive: boolean;
-  @ApiProperty({ nullable: true }) latitude: number | null; @ApiProperty({ nullable: true }) longitude: number | null;
+  @ApiProperty({ type: Number, nullable: true }) latitude: number | null; @ApiProperty({ type: Number, nullable: true }) longitude: number | null;
 }
 const StatePage = PagedDto(StateDto, 'StatePage');
 const CityPage = PagedDto(CityDto, 'CityPage');

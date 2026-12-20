@@ -12,6 +12,8 @@ import type { CreateQuoteDto, EstimateDto, JourneyDto } from '../pricing/journey
 import { PricingService, type JourneyContext, type PricedCategory } from '../pricing/pricing.service';
 import type { AdminQuoteQuery, PackageCatalogueQuery, PlaceSearchQuery, QuoteListQuery } from './customer.dto';
 
+/** Hard cap of the customer service-area listing. */
+const SERVICE_AREA_LIST_MAX = 500;
 const stable = (v: unknown): string => {
   if (v === null || typeof v !== 'object') return JSON.stringify(v);
   if (Array.isArray(v)) return `[${v.map(stable).join(',')}]`;
@@ -39,6 +41,19 @@ export class CustomerCommercialService {
     return (await this.ds.query(`SELECT id, code, name, trip_type, requires_return, description FROM service_types WHERE status = 'active' ORDER BY display_order, name, id`))
       .map((r: any) => ({ id: r.id, code: r.code, name: r.name, tripType: r.trip_type, requiresReturn: r.requires_return, description: r.description ?? null }));
   }
+  /**
+   * Customer-facing service areas: the same areas journey resolution can pick (active, not deleted, inside their effective dates), nothing else.
+   * Fixed field list, never the entity: no boundary, buffers, status, effective dates, audit fields or Book Now flag. Bounded: a runaway catalogue
+   * cannot make this an unbounded read (the cap is far above any real number of service areas).
+   */
+  async serviceAreas() {
+    const rows: any[] = await this.ds.query(
+      `SELECT a.id, a.code, a.name, a.timezone, a.min_lead_time_minutes, c.id AS city_id, c.name AS city_name, s.name AS state_name
+         FROM service_areas a JOIN cities c ON c.id = a.city_id JOIN states s ON s.id = c.state_id
+        WHERE a.status = 'active' AND a.deleted_at IS NULL AND a.effective_from <= now() AND (a.effective_until IS NULL OR a.effective_until > now())
+        ORDER BY a.name, a.code, a.id LIMIT ${SERVICE_AREA_LIST_MAX}`);
+    return rows.map((r) => ({ id: r.id, code: r.code, name: r.name, city: { id: r.city_id, name: r.city_name }, stateName: r.state_name, timezone: r.timezone, minLeadTimeMinutes: Number(r.min_lead_time_minutes) }));
+  }
   async places(q: PlaceSearchQuery) {
     const max = Math.min(100, Number(this.config.get('CATALOGUE_PLACE_SEARCH_MAX', 25)) || 25);
     const limit = Math.max(1, Math.min(q.limit ?? max, max));
@@ -46,6 +61,14 @@ export class CustomerCommercialService {
     if (q.q && q.q.trim().length >= 2) where.push(`(t.name ILIKE ${b(`%${like(q.q.trim())}%`)} OR t.code ILIKE $${vals.length})`);
     if (q.placeType) where.push(`t.place_type = ${b(q.placeType)}`);
     if (q.cityId) where.push(`t.city_id = ${b(q.cityId)}`);
+    if (q.serviceAreaId) {
+      // The area must be one journey resolution could pick right now; otherwise 404 (an unknown and an inactive area are not distinguished).
+      const area = await this.ds.query(
+        `SELECT id FROM service_areas WHERE id = $1 AND status = 'active' AND deleted_at IS NULL AND effective_from <= now() AND (effective_until IS NULL OR effective_until > now())`, [q.serviceAreaId]);
+      if (!area.length) throw notFound('service area', 'SERVICE_AREA_NOT_FOUND');
+      // Same predicate as PricingService journey resolution: ST_Covers(boundary, place location) (a place exactly on the boundary is covered).
+      where.push(`EXISTS (SELECT 1 FROM service_areas sa WHERE sa.id = ${b(q.serviceAreaId)} AND ST_Covers(sa.boundary, t.location))`);
+    }
     vals.push(limit);
     // Public places only: this table holds no customer address, and nothing about who uses a place.
     return (await this.ds.query(`SELECT t.id, t.place_type, t.name, t.address, ST_Y(t.location) AS lat, ST_X(t.location) AS lng FROM places t WHERE ${where.join(' AND ')} ORDER BY t.name, t.id LIMIT $${vals.length}`, vals))

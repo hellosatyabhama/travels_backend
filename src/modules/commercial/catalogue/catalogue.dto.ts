@@ -56,7 +56,7 @@ export class CityQuery extends AdminListQuery { @ApiPropertyOptional() @IsOption
 /* ---------------------------------------------------------------- service areas */
 export class GeoJsonDto {
   @ApiProperty({ enum: ['Polygon', 'MultiPolygon'] }) @IsIn(['Polygon', 'MultiPolygon']) type: 'Polygon' | 'MultiPolygon';
-  @ApiProperty({ description: 'GeoJSON coordinates, [longitude, latitude] order, WGS 84. Rings must be closed and valid; self-intersections are rejected.' })
+  @ApiProperty({ type: 'array', items: { type: 'array' }, example: [[[77.5, 12.9], [77.6, 12.9], [77.6, 13.0], [77.5, 12.9]]], description: 'GeoJSON coordinates (nested arrays of numbers: rings of [longitude, latitude] positions for a Polygon, one more level for a MultiPolygon), WGS 84. Rings must be closed and valid; self-intersections are rejected.' })
   @IsNotEmpty() coordinates: unknown;
 }
 export class CreateServiceAreaDto {
@@ -69,7 +69,7 @@ export class CreateServiceAreaDto {
   @ApiPropertyOptional({ default: 0 }) @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(1440) postBufferMinutes?: number;
   @ApiPropertyOptional({ default: false }) @IsOptional() @IsBoolean() bookNowEnabled?: boolean;
   @ApiPropertyOptional() @IsOptional() @IsISO8601() effectiveFrom?: string;
-  @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsISO8601() effectiveUntil?: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) @IsOptional() @IsISO8601() effectiveUntil?: string | null;
 }
 export class UpdateServiceAreaDto {
   @ApiPropertyOptional() @IsOptional() @CleanText() @IsString() @MinLength(2) @MaxLength(120) name?: string;
@@ -79,7 +79,7 @@ export class UpdateServiceAreaDto {
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(1440) postBufferMinutes?: number;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() bookNowEnabled?: boolean;
   @ApiPropertyOptional() @IsOptional() @IsISO8601() effectiveFrom?: string;
-  @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsISO8601() effectiveUntil?: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) @IsOptional() @IsISO8601() effectiveUntil?: string | null;
 }
 export class ServiceAreaQuery extends AdminListQuery {
   @ApiPropertyOptional({ enum: ['draft', 'active', 'inactive'] }) @IsOptional() @IsIn(['draft', 'active', 'inactive']) status?: 'draft' | 'active' | 'inactive';
@@ -131,13 +131,13 @@ export class CreateRouteDto {
   @ApiProperty({ example: 350.5, description: 'Configured road distance in km (0.01 - 5000, two decimals). The only distance ever billed.' }) @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0.01) @Max(5000) distanceKm: number;
   @ApiProperty({ example: 420, description: 'Estimated travel minutes.' }) @Type(() => Number) @IsInt() @Min(1) @Max(20160) durationMinutes: number;
   @ApiPropertyOptional() @IsOptional() @IsISO8601() effectiveFrom?: string;
-  @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsISO8601() effectiveUntil?: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) @IsOptional() @IsISO8601() effectiveUntil?: string | null;
 }
 export class UpdateRouteDto {
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0.01) @Max(5000) distanceKm?: number;
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(20160) durationMinutes?: number;
   @ApiPropertyOptional() @IsOptional() @IsISO8601() effectiveFrom?: string;
-  @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsISO8601() effectiveUntil?: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) @IsOptional() @IsISO8601() effectiveUntil?: string | null;
 }
 export class RouteQuery extends AdminListQuery {
   @ApiPropertyOptional({ enum: ['draft', 'active', 'inactive'] }) @IsOptional() @IsIn(['draft', 'active', 'inactive']) status?: 'draft' | 'active' | 'inactive';
@@ -164,7 +164,7 @@ export class CreatePackageDto {
   @ApiPropertyOptional() @IsOptional() @CleanText() @IsString() @MaxLength(1000) description?: string;
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(1000) displayOrder?: number;
   @ApiPropertyOptional() @IsOptional() @IsISO8601() effectiveFrom?: string;
-  @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsISO8601() effectiveUntil?: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) @IsOptional() @IsISO8601() effectiveUntil?: string | null;
 }
 export class UpdatePackageDto {
   @ApiPropertyOptional() @IsOptional() @CleanText() @IsString() @MinLength(2) @MaxLength(100) name?: string;
@@ -174,7 +174,7 @@ export class UpdatePackageDto {
   @ApiPropertyOptional() @IsOptional() @CleanText() @IsString() @MaxLength(1000) description?: string;
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(1000) displayOrder?: number;
   @ApiPropertyOptional() @IsOptional() @IsISO8601() effectiveFrom?: string;
-  @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsISO8601() effectiveUntil?: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) @IsOptional() @IsISO8601() effectiveUntil?: string | null;
 }
 export class PackageQuery extends AdminListQuery {
   @ApiPropertyOptional({ enum: ['draft', 'active', 'inactive'] }) @IsOptional() @IsIn(['draft', 'active', 'inactive']) status?: 'draft' | 'active' | 'inactive';
