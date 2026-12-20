@@ -11,6 +11,8 @@ const at = (h: number) => new Date(Date.now() + h * H).toISOString();
  * Layers are labelled: [DB] enforced by constraint/trigger/function on every writer,
  * [TX] holds only if the service performs the steps in one transaction.
  */
+const header = (m: any, id: string, cur = 'INR') => m.query(`INSERT INTO financial_journals (id, classification, source_type, source_id, currency, effective_at, idempotency_key) VALUES ($1,'adjustment','test',$1,$2,now(),$3)`, [id, cur, `t-${id}`]);
+
 describe('financial and inventory failure scenarios', () => {
   let ds: DataSource;
   beforeAll(async () => { ds = await createTestDataSource(); });
@@ -154,14 +156,11 @@ describe('financial and inventory failure scenarios', () => {
         await dbError(m, () => q(m, `DELETE FROM booking_fare_components WHERE booking_id = $1`, [chain.bookingId]), /not permitted|append-only/);
       }));
 
-    it('[DB] rejects a journal that balances overall but not per currency', () =>
+    it('[DB] rejects a line in a different currency than its journal', () =>
       inTx(ds, async (m) => {
         const journal = (await q(m, `SELECT gen_random_uuid() AS id`))[0].id;
-        const e = (dir: string, cur: string, amount: number, k: string) =>
-          q(m, `INSERT INTO financial_ledger_entries (journal_id, account_type, entry_type, direction, amount_minor, currency, dedupe_key) VALUES ($1,'platform','adjustment',$2,$3,$4,$5)`, [journal, dir, amount, cur, `${journal}-${k}`]);
-        await e('debit', 'INR', 100, 'a');
-        await e('credit', 'USD', 100, 'b');
-        await expect(q(m, `SET CONSTRAINTS ALL IMMEDIATE`)).rejects.toThrow(/unbalanced by/);
+        await header(m, journal);
+        await expect(q(m, `INSERT INTO financial_ledger_entries (journal_id, account_type, entry_type, direction, amount_minor, currency, dedupe_key) VALUES ($1,'platform','adjustment','credit',100,'USD',$2)`, [journal, `${journal}-b`])).rejects.toThrow(/currency differs/);
       }));
 
     it('[DB] stores amounts above 2^53 exactly', () =>

@@ -932,7 +932,7 @@ Credit note lines.
 - `ck_credit_note_items_tax_minor_fmt` (check): `CHECK ((tax_minor >= 0))`
 - `ck_credit_note_items_taxable_amount_minor_fmt` (check): `CHECK ((taxable_amount_minor >= 0))`
 
-**Triggers:** `trg_credit_note_items_append_only`
+**Triggers:** `trg_credit_note_items_append_only`, `trg_credit_note_items_draft_only`
 
 ## `credit_notes`
 
@@ -941,9 +941,9 @@ Credit notes against an issued invoice. Immutable once issued.
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
 | id | uuid | no | gen_random_uuid() | PK |
-| credit_note_number | varchar(40) | no |  |  |
-| invoice_sequence_id | uuid | no |  | FK to invoice_sequences |
-| sequence_value | int8 | no |  |  |
+| credit_note_number | varchar(40) | yes |  |  |
+| invoice_sequence_id | uuid | yes |  | FK to invoice_sequences |
+| sequence_value | int8 | yes |  |  |
 | invoice_id | uuid | no |  | FK to invoices |
 | reason | text | no |  |  |
 | status | text | no | 'draft'::text |  |
@@ -955,10 +955,15 @@ Credit notes against an issued invoice. Immutable once issued.
 | issued_at | timestamptz | yes |  |  |
 | created_at | timestamptz | no | now() |  |
 | updated_at | timestamptz | no | now() |  |
+| refund_id | uuid | yes |  | FK to refunds |
+| idempotency_key | varchar(200) | yes |  |  |
+| created_by | uuid | yes |  | FK to users |
+| issued_by | uuid | yes |  | FK to users |
 
 **Constraints**
 
 - `ck_credit_notes_currency_fmt` (check): `CHECK ((currency ~ '^[A-Z]{3}$'::text))`
+- `ck_credit_notes_issued_has_number` (check): `CHECK (((status <> 'issued'::text) OR ((credit_note_number IS NOT NULL) AND (invoice_sequence_id IS NOT NULL) AND (sequence_value IS NOT NULL))))`
 - `ck_credit_notes_issued_has_timestamp` (check): `CHECK (((status <> 'issued'::text) OR (issued_at IS NOT NULL)))`
 - `ck_credit_notes_sequence_value_pos` (check): `CHECK ((sequence_value > 0))`
 - `ck_credit_notes_status` (check): `CHECK ((status = ANY (ARRAY['draft'::text, 'issued'::text])))`
@@ -967,7 +972,7 @@ Credit notes against an issued invoice. Immutable once issued.
 - `ck_credit_notes_total_consistent` (check): `CHECK ((total_minor = (subtotal_minor + tax_minor)))`
 - `ck_credit_notes_total_minor_fmt` (check): `CHECK ((total_minor >= 0))`
 
-**Triggers:** `trg_credit_notes_locked`, `trg_credit_notes_no_delete`, `trg_credit_notes_updated_at`
+**Triggers:** `trg_credit_notes_limit`, `trg_credit_notes_locked`, `trg_credit_notes_no_delete`, `trg_credit_notes_updated_at`
 
 ## `customer_addresses`
 
@@ -1273,6 +1278,10 @@ Per-trip driver earning snapshot; unique per (driver, trip, bill version) so rep
 | earned_at | timestamptz | no | now() |  |
 | created_at | timestamptz | no | now() |  |
 | updated_at | timestamptz | no | now() |  |
+| policy_snapshot | jsonb | no | '{}'::jsonb |  |
+| beneficiary_snapshot | jsonb | no | '{}'::jsonb |  |
+| journal_id | uuid | yes |  | FK to financial_journals |
+| reversal_journal_id | uuid | yes |  | FK to financial_journals |
 
 **Constraints**
 
@@ -1285,7 +1294,7 @@ Per-trip driver earning snapshot; unique per (driver, trip, bill version) so rep
 - `ck_driver_earnings_net_consistent` (check): `CHECK ((net_earning_minor = ((gross_fare_minor - commission_minor) + adjustments_minor)))`
 - `ck_driver_earnings_status` (check): `CHECK ((status = ANY (ARRAY['pending'::text, 'available'::text, 'on_hold'::text, 'settled'::text, 'reversed'::text])))`
 
-**Triggers:** `trg_driver_earnings_no_delete`, `trg_driver_earnings_updated_at`
+**Triggers:** `trg_driver_earnings_guard`, `trg_driver_earnings_no_delete`, `trg_driver_earnings_updated_at`
 
 ## `driver_location_latest`
 
@@ -1580,6 +1589,71 @@ Append-only log of access to stored files (no public paths are ever issued).
 
 **Triggers:** `trg_file_access_records_append_only`
 
+## `financial_exceptions`
+
+Financial exceptions: blocked operations (missing policy or configuration) and reconciliation discrepancies. Resolved only through an authorised, audited action; records are never silently corrected.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| id | uuid | no | gen_random_uuid() | PK |
+| exception_type | text | no |  |  |
+| severity | text | no | 'blocking'::text |  |
+| status | text | no | 'open'::text |  |
+| dedupe_key | varchar(200) | no |  |  |
+| source_type | varchar(40) | yes |  |  |
+| source_id | uuid | yes |  |  |
+| booking_id | uuid | yes |  | FK to bookings |
+| trip_id | uuid | yes |  | FK to trips |
+| reconciliation_run_id | uuid | yes |  | FK to financial_reconciliation_runs |
+| summary | varchar(300) | no |  |  |
+| details | jsonb | no | '{}'::jsonb |  |
+| resolved_by | uuid | yes |  | FK to users |
+| resolved_at | timestamptz | yes |  |  |
+| resolution_note | text | yes |  |  |
+| adjustment_ref | varchar(100) | yes |  |  |
+| created_at | timestamptz | no | now() |  |
+| updated_at | timestamptz | no | now() |  |
+| version | int4 | no | 1 |  |
+
+**Constraints**
+
+- `ck_financial_exceptions_exception_type` (check): `CHECK ((exception_type = ANY (ARRAY['missing_commission_policy'::text, 'missing_tax_configuration'::text, 'missing_invoice_sequence'::text, 'compensation_model_unconfigured'::text, 'rounding_policy_unconfigured'::text, 'beneficiary_unresolved'::text, 'amount_mismatch'::text, 'currency_mismatch'::text, 'unbalanced_journal'::text, 'duplicate_record'::text, 'orphaned_reservation'::text, 'unknown_provider_outcome'::text, 'provider_mismatch'::text, 'post_settlement_refund'::text, 'invalid_transition'::text, 'other'::text])))`
+- `ck_financial_exceptions_resolution_complete` (check): `CHECK (((status <> ALL (ARRAY['resolved'::text, 'dismissed'::text])) OR ((resolved_by IS NOT NULL) AND (resolved_at IS NOT NULL) AND (resolution_note IS NOT NULL))))`
+- `ck_financial_exceptions_severity` (check): `CHECK ((severity = ANY (ARRAY['warning'::text, 'blocking'::text])))`
+- `ck_financial_exceptions_status` (check): `CHECK ((status = ANY (ARRAY['open'::text, 'under_review'::text, 'resolved'::text, 'dismissed'::text])))`
+
+**Triggers:** `trg_financial_exceptions_updated_at`
+
+## `financial_journals`
+
+Journal headers of the financial ledger: one row per atomic posting, with its source, idempotency reference and optional reversal link. Lines are financial_ledger_entries.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| id | uuid | no | gen_random_uuid() | PK |
+| journal_ref | varchar(30) | no | fn_generate_reference('JR'::text, 12) |  |
+| classification | text | no |  |  |
+| source_type | varchar(40) | no |  |  |
+| source_id | uuid | no |  |  |
+| source_event_ref | varchar(120) | yes |  |  |
+| currency | bpchar(3) | no | 'INR'::bpchar |  |
+| effective_at | timestamptz | no |  |  |
+| recorded_at | timestamptz | no | now() |  |
+| tx_id | int8 | no | txid_current() |  |
+| reversal_of_journal_id | uuid | yes |  | FK to financial_journals |
+| idempotency_key | varchar(200) | no |  |  |
+| actor_user_id | uuid | yes |  | FK to users |
+| metadata | jsonb | no | '{}'::jsonb |  |
+| created_at | timestamptz | no | now() |  |
+
+**Constraints**
+
+- `ck_financial_journals_classification` (check): `CHECK ((classification = ANY (ARRAY['earning_recognition'::text, 'earning_reversal'::text, 'payout_completion'::text, 'payout_reversal'::text, 'adjustment'::text])))`
+- `ck_financial_journals_currency_fmt` (check): `CHECK ((currency ~ '^[A-Z]{3}$'::text))`
+- `ck_financial_journals_reversal_classification` (check): `CHECK (((reversal_of_journal_id IS NULL) OR (classification = ANY (ARRAY['earning_reversal'::text, 'payout_reversal'::text, 'adjustment'::text]))))`
+
+**Triggers:** `trg_financial_journals_append_only`, `trg_financial_journals_shape`
+
 ## `financial_ledger_entries`
 
 Append-only single-entry sub-ledger with explicit debit/credit and journal grouping. Each journal must balance at commit (deferred trigger).
@@ -1587,7 +1661,7 @@ Append-only single-entry sub-ledger with explicit debit/credit and journal group
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
 | id | uuid | no | gen_random_uuid() | PK |
-| journal_id | uuid | no |  |  |
+| journal_id | uuid | no |  | FK to financial_journals |
 | account_type | text | no |  |  |
 | driver_id | uuid | yes |  | FK to driver_profiles |
 | fleet_partner_id | uuid | yes |  | FK to fleet_partners |
@@ -1613,7 +1687,30 @@ Append-only single-entry sub-ledger with explicit debit/credit and journal group
 - `ck_financial_ledger_entries_direction` (check): `CHECK ((direction = ANY (ARRAY['debit'::text, 'credit'::text])))`
 - `ck_financial_ledger_entries_entry_type` (check): `CHECK ((entry_type = ANY (ARRAY['trip_earning'::text, 'commission'::text, 'cash_collected'::text, 'incentive'::text, 'adjustment'::text, 'payout'::text, 'refund'::text, 'reversal'::text, 'payment_received'::text])))`
 
-**Triggers:** `trg_financial_ledger_entries_append_only`, `trg_ledger_journal_balance`
+**Triggers:** `trg_financial_ledger_entries_append_only`, `trg_financial_ledger_entries_guard`, `trg_ledger_journal_balance`
+
+## `financial_reconciliation_runs`
+
+Read-only financial reconciliation runs. A run records what was checked and which exceptions it raised; it never changes financial records.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| id | uuid | no | gen_random_uuid() | PK |
+| run_type | text | no |  |  |
+| status | text | no | 'running'::text |  |
+| started_by | uuid | no |  | FK to users |
+| checks_run | int4 | no | 0 |  |
+| exceptions_raised | int4 | no | 0 |  |
+| completed_at | timestamptz | yes |  |  |
+| summary | jsonb | no | '{}'::jsonb |  |
+| created_at | timestamptz | no | now() |  |
+
+**Constraints**
+
+- `ck_financial_reconciliation_runs_checks_run_nonneg` (check): `CHECK ((checks_run >= 0))`
+- `ck_financial_reconciliation_runs_exceptions_raised_nonneg` (check): `CHECK ((exceptions_raised >= 0))`
+- `ck_financial_reconciliation_runs_run_type` (check): `CHECK ((run_type = ANY (ARRAY['ledger'::text, 'earnings'::text, 'invoices'::text, 'settlements'::text, 'payouts'::text, 'all'::text])))`
+- `ck_financial_reconciliation_runs_status` (check): `CHECK ((status = ANY (ARRAY['running'::text, 'completed'::text, 'failed'::text])))`
 
 ## `fleet_partner_addresses`
 
@@ -1697,6 +1794,10 @@ Per-trip fleet partner earning snapshot.
 | earned_at | timestamptz | no | now() |  |
 | created_at | timestamptz | no | now() |  |
 | updated_at | timestamptz | no | now() |  |
+| policy_snapshot | jsonb | no | '{}'::jsonb |  |
+| beneficiary_snapshot | jsonb | no | '{}'::jsonb |  |
+| journal_id | uuid | yes |  | FK to financial_journals |
+| reversal_journal_id | uuid | yes |  | FK to financial_journals |
 
 **Constraints**
 
@@ -1708,7 +1809,7 @@ Per-trip fleet partner earning snapshot.
 - `ck_fleet_partner_earnings_net_consistent` (check): `CHECK ((net_earning_minor = ((gross_fare_minor - commission_minor) + adjustments_minor)))`
 - `ck_fleet_partner_earnings_status` (check): `CHECK ((status = ANY (ARRAY['pending'::text, 'available'::text, 'on_hold'::text, 'settled'::text, 'reversed'::text])))`
 
-**Triggers:** `trg_fleet_partner_earnings_no_delete`, `trg_fleet_partner_earnings_updated_at`
+**Triggers:** `trg_fleet_partner_earnings_guard`, `trg_fleet_partner_earnings_no_delete`, `trg_fleet_partner_earnings_updated_at`
 
 ## `fleet_partner_users`
 
@@ -1907,7 +2008,7 @@ Invoice line items (immutable).
 - `ck_invoice_items_tax_minor_fmt` (check): `CHECK ((tax_minor >= 0))`
 - `ck_invoice_items_total_consistent` (check): `CHECK ((total_minor = (taxable_amount_minor + tax_minor)))`
 
-**Triggers:** `trg_invoice_items_append_only`
+**Triggers:** `trg_invoice_items_append_only`, `trg_invoice_items_draft_only`
 
 ## `invoice_sequences`
 
@@ -1951,7 +2052,7 @@ Tax breakdown (CGST/SGST/IGST/cess) per invoice or item.
 - `ck_invoice_tax_components_tax_minor_fmt` (check): `CHECK ((tax_minor >= 0))`
 - `ck_invoice_tax_components_tax_type` (check): `CHECK ((tax_type = ANY (ARRAY['cgst'::text, 'sgst'::text, 'igst'::text, 'cess'::text, 'tcs'::text, 'other'::text])))`
 
-**Triggers:** `trg_invoice_tax_components_append_only`
+**Triggers:** `trg_invoice_tax_components_append_only`, `trg_invoice_tax_components_draft_only`
 
 ## `invoices`
 
@@ -1960,9 +2061,9 @@ Issued tax documents. Immutable once issued; corrections go through credit notes
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
 | id | uuid | no | gen_random_uuid() | PK |
-| invoice_number | varchar(40) | no |  |  |
-| invoice_sequence_id | uuid | no |  | FK to invoice_sequences |
-| sequence_value | int8 | no |  |  |
+| invoice_number | varchar(40) | yes |  |  |
+| invoice_sequence_id | uuid | yes |  | FK to invoice_sequences |
+| sequence_value | int8 | yes |  |  |
 | booking_id | uuid | no |  | FK to bookings |
 | customer_id | uuid | no |  | FK to customer_profiles |
 | buyer_billing_profile_id | uuid | yes |  | FK to billing_profiles |
@@ -1982,6 +2083,9 @@ Issued tax documents. Immutable once issued; corrections go through credit notes
 | issued_at | timestamptz | yes |  |  |
 | created_at | timestamptz | no | now() |  |
 | updated_at | timestamptz | no | now() |  |
+| tax_policy_version_id | uuid | yes |  | FK to tax_policy_versions |
+| created_by | uuid | yes |  | FK to users |
+| issued_by | uuid | yes |  | FK to users |
 
 **Constraints**
 
@@ -1989,6 +2093,7 @@ Issued tax documents. Immutable once issued; corrections go through credit notes
 - `ck_invoices_discount_minor_fmt` (check): `CHECK ((discount_minor >= 0))`
 - `ck_invoices_final_bill_version_pos` (check): `CHECK ((final_bill_version > 0))`
 - `ck_invoices_invoice_type` (check): `CHECK ((invoice_type = ANY (ARRAY['invoice'::text, 'receipt'::text, 'proforma'::text])))`
+- `ck_invoices_issued_has_number` (check): `CHECK (((status <> 'issued'::text) OR ((invoice_number IS NOT NULL) AND (invoice_sequence_id IS NOT NULL) AND (sequence_value IS NOT NULL))))`
 - `ck_invoices_issued_has_timestamp` (check): `CHECK (((status <> 'issued'::text) OR (issued_at IS NOT NULL)))`
 - `ck_invoices_sequence_value_pos` (check): `CHECK ((sequence_value > 0))`
 - `ck_invoices_status` (check): `CHECK ((status = ANY (ARRAY['draft'::text, 'issued'::text, 'cancelled'::text])))`
@@ -1997,7 +2102,7 @@ Issued tax documents. Immutable once issued; corrections go through credit notes
 - `ck_invoices_total_consistent` (check): `CHECK ((total_minor = ((subtotal_minor - discount_minor) + tax_minor)))`
 - `ck_invoices_total_minor_fmt` (check): `CHECK ((total_minor >= 0))`
 
-**Triggers:** `trg_invoices_locked`, `trg_invoices_no_delete`, `trg_invoices_updated_at`
+**Triggers:** `trg_invoices_locked`, `trg_invoices_no_delete`, `trg_invoices_transition`, `trg_invoices_updated_at`
 
 ## `legal_documents`
 
@@ -2618,6 +2723,8 @@ Beneficiary accounts. Account numbers / UPI IDs are encrypted and excluded from 
 | created_at | timestamptz | no | now() |  |
 | updated_at | timestamptz | no | now() |  |
 | deleted_at | timestamptz | yes |  |  |
+| identifier_hash | varchar(64) | yes |  |  |
+| verified_by | uuid | yes |  | FK to users |
 
 **Constraints**
 
@@ -2629,7 +2736,7 @@ Beneficiary accounts. Account numbers / UPI IDs are encrypted and excluded from 
 - `ck_payout_accounts_status` (check): `CHECK ((status = ANY (ARRAY['pending_verification'::text, 'verified'::text, 'disabled'::text])))`
 - `ck_payout_accounts_verified_has_timestamp` (check): `CHECK (((status <> 'verified'::text) OR (verified_at IS NOT NULL)))`
 
-**Triggers:** `trg_payout_accounts_updated_at`
+**Triggers:** `trg_payout_accounts_guard`, `trg_payout_accounts_updated_at`
 
 ## `payout_items`
 
@@ -2650,6 +2757,27 @@ Earnings included in a payout. An earning can be in at most one included payout.
 - `ck_payout_items_amount_minor_pos` (check): `CHECK ((amount_minor > 0))`
 - `ck_payout_items_one_earning` (check): `CHECK ((num_nonnulls(driver_earning_id, fleet_partner_earning_id) = 1))`
 - `ck_payout_items_status` (check): `CHECK ((status = ANY (ARRAY['included'::text, 'released'::text])))`
+
+## `payout_provider_events`
+
+Replay protection and audit of payout provider callbacks/status polls: one row per provider event id. Only a hash of the payload is kept.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| id | uuid | no | gen_random_uuid() | PK |
+| provider | varchar(40) | no |  |  |
+| provider_event_id | varchar(120) | no |  |  |
+| payout_id | uuid | yes |  | FK to payouts |
+| event_type | varchar(60) | no |  |  |
+| payload_sha256 | bpchar(64) | no |  |  |
+| outcome | varchar(40) | no |  |  |
+| created_at | timestamptz | no | now() |  |
+
+**Constraints**
+
+- `ck_payout_provider_events_payload_sha256_fmt` (check): `CHECK ((payload_sha256 ~ '^[0-9a-f]{64}$'::text))`
+
+**Triggers:** `trg_payout_provider_events_append_only`
 
 ## `payout_status_history`
 
@@ -2721,17 +2849,28 @@ Payout requests with maker-checker approval.
 | created_at | timestamptz | no | now() |  |
 | updated_at | timestamptz | no | now() |  |
 | version | int4 | no | 1 |  |
+| settlement_id | uuid | yes |  | FK to settlements |
+| destination_snapshot | jsonb | no | '{}'::jsonb |  |
+| idempotency_key | varchar(200) | yes |  |  |
+| attempt_count | int4 | no | 0 |  |
+| locked_until | timestamptz | yes |  |  |
+| unknown_since | timestamptz | yes |  |  |
+| reviewed_by | uuid | yes |  | FK to users |
+| reviewed_at | timestamptz | yes |  |  |
+| journal_id | uuid | yes |  | FK to financial_journals |
 
 **Constraints**
 
 - `ck_payouts_amount_minor_pos` (check): `CHECK ((amount_minor > 0))`
-- `ck_payouts_approval_complete` (check): `CHECK (((status <> ALL (ARRAY['approved'::text, 'submitted'::text, 'processing'::text, 'completed'::text])) OR ((approved_by IS NOT NULL) AND (approved_at IS NOT NULL))))`
+- `ck_payouts_approval_complete` (check): `CHECK (((status <> ALL (ARRAY['approved'::text, 'submitted'::text, 'processing'::text, 'processing_unknown'::text, 'reconciliation_required'::text, 'completed'::text])) OR ((approved_by IS NOT NULL) AND (approved_at IS NOT NULL))))`
+- `ck_payouts_attempt_count_nonneg` (check): `CHECK ((attempt_count >= 0))`
 - `ck_payouts_currency_fmt` (check): `CHECK ((currency ~ '^[A-Z]{3}$'::text))`
 - `ck_payouts_maker_checker` (check): `CHECK (((approved_by IS NULL) OR (approved_by <> requested_by)))`
 - `ck_payouts_period_order` (check): `CHECK (((period_end IS NULL) OR (period_start IS NULL) OR (period_end >= period_start)))`
-- `ck_payouts_status` (check): `CHECK ((status = ANY (ARRAY['draft'::text, 'approved'::text, 'submitted'::text, 'processing'::text, 'completed'::text, 'failed'::text, 'cancelled'::text])))`
+- `ck_payouts_review_separation` (check): `CHECK (((reviewed_by IS NULL) OR (reviewed_by <> requested_by)))`
+- `ck_payouts_status` (check): `CHECK ((status = ANY (ARRAY['draft'::text, 'under_review'::text, 'approved'::text, 'submitted'::text, 'processing'::text, 'processing_unknown'::text, 'reconciliation_required'::text, 'completed'::text, 'failed'::text, 'cancelled'::text, 'rejected'::text])))`
 
-**Triggers:** `trg_payouts_no_delete`, `trg_payouts_updated_at`
+**Triggers:** `trg_payouts_guard`, `trg_payouts_no_delete`, `trg_payouts_release_items`, `trg_payouts_updated_at`
 
 ## `permissions`
 
@@ -3622,6 +3761,62 @@ Append-only effective-dated values of a setting. Non-overlapping validity per se
 
 **Triggers:** `trg_setting_versions_append_only`
 
+## `settlement_items`
+
+Earnings included in a settlement. An earning can be in at most one ACTIVE settlement (partial unique indexes).
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| id | uuid | no | gen_random_uuid() | PK |
+| settlement_id | uuid | no |  | FK to settlements |
+| driver_earning_id | uuid | yes |  | FK to driver_earnings |
+| fleet_partner_earning_id | uuid | yes |  | FK to fleet_partner_earnings |
+| amount_minor | int8 | no |  |  |
+| status | text | no | 'active'::text |  |
+| created_at | timestamptz | no | now() |  |
+
+**Constraints**
+
+- `ck_settlement_items_amount_minor_pos` (check): `CHECK ((amount_minor > 0))`
+- `ck_settlement_items_one_earning` (check): `CHECK ((num_nonnulls(driver_earning_id, fleet_partner_earning_id) = 1))`
+- `ck_settlement_items_status` (check): `CHECK ((status = ANY (ARRAY['active'::text, 'released'::text])))`
+
+**Triggers:** `trg_settlement_items_guard`
+
+## `settlements`
+
+A settlement groups the available earnings of ONE beneficiary that are proposed for payment. Approval is maker-checker and freezes the amount.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| id | uuid | no | gen_random_uuid() | PK |
+| settlement_reference | varchar(30) | no | fn_generate_reference('ST'::text, 10) |  |
+| driver_id | uuid | yes |  | FK to driver_profiles |
+| fleet_partner_id | uuid | yes |  | FK to fleet_partners |
+| currency | bpchar(3) | no | 'INR'::bpchar |  |
+| status | text | no | 'draft'::text |  |
+| total_minor | int8 | no |  |  |
+| item_count | int4 | no |  |  |
+| created_by | uuid | no |  | FK to users |
+| approved_by | uuid | yes |  | FK to users |
+| approved_at | timestamptz | yes |  |  |
+| closed_reason | text | yes |  |  |
+| created_at | timestamptz | no | now() |  |
+| updated_at | timestamptz | no | now() |  |
+| version | int4 | no | 1 |  |
+
+**Constraints**
+
+- `ck_settlements_approval_complete` (check): `CHECK (((status <> ALL (ARRAY['approved'::text, 'paid'::text])) OR ((approved_by IS NOT NULL) AND (approved_at IS NOT NULL))))`
+- `ck_settlements_currency_fmt` (check): `CHECK ((currency ~ '^[A-Z]{3}$'::text))`
+- `ck_settlements_item_count_pos` (check): `CHECK ((item_count > 0))`
+- `ck_settlements_maker_checker` (check): `CHECK (((approved_by IS NULL) OR (approved_by <> created_by)))`
+- `ck_settlements_one_beneficiary` (check): `CHECK ((num_nonnulls(driver_id, fleet_partner_id) = 1))`
+- `ck_settlements_status` (check): `CHECK ((status = ANY (ARRAY['draft'::text, 'approved'::text, 'rejected'::text, 'cancelled'::text, 'paid'::text])))`
+- `ck_settlements_total_minor_pos` (check): `CHECK ((total_minor > 0))`
+
+**Triggers:** `trg_settlements_guard`, `trg_settlements_no_delete`, `trg_settlements_release_items`, `trg_settlements_updated_at`
+
 ## `sos_alerts`
 
 SOS triggers with location snapshot. Response workflow is operational, not guaranteed emergency response.
@@ -4032,6 +4227,42 @@ Immutable-once-published tariff parameters. Quotes/bookings keep the version the
 - `ex_tariff_versions_no_overlap_published` (exclusion): `EXCLUDE USING gist (tariff_plan_id WITH =, validity WITH &&) WHERE ((status = 'published'::text))`
 
 **Triggers:** `trg_tariff_versions_locked`, `trg_tariff_versions_updated_at`
+
+## `tax_policy_versions`
+
+Effective-dated, immutable-once-published tax presentation policy for invoices. No rates live here: tax amounts come from the booking's frozen quote; the policy only says how they are split into components and rounded. No version is seeded.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| id | uuid | no | gen_random_uuid() | PK |
+| version_number | int4 | no |  |  |
+| status | text | no | 'draft'::text |  |
+| supplier_billing_profile_id | uuid | no |  | FK to billing_profiles |
+| tax_mode | text | no |  |  |
+| components | jsonb | no | '[]'::jsonb |  |
+| rounding_mode | text | no |  |  |
+| effective_from | timestamptz | no |  |  |
+| effective_until | timestamptz | yes |  |  |
+| published_at | timestamptz | yes |  |  |
+| published_by | uuid | yes |  | FK to users |
+| created_by | uuid | yes |  | FK to users |
+| validity | tstzrange | yes |  | generated |
+| created_at | timestamptz | no | now() |  |
+| updated_at | timestamptz | no | now() |  |
+
+**Constraints**
+
+- `ck_tax_policy_versions_components_array` (check): `CHECK ((jsonb_typeof(components) = 'array'::text))`
+- `ck_tax_policy_versions_effective_order` (check): `CHECK (((effective_until IS NULL) OR (effective_until > effective_from)))`
+- `ck_tax_policy_versions_no_tax_has_no_components` (check): `CHECK (((tax_mode <> 'no_tax_approved'::text) OR (components = '[]'::jsonb)))`
+- `ck_tax_policy_versions_published_has_timestamp` (check): `CHECK (((status <> 'published'::text) OR (published_at IS NOT NULL)))`
+- `ck_tax_policy_versions_rounding_mode` (check): `CHECK ((rounding_mode = ANY (ARRAY['half_up'::text, 'floor'::text, 'ceil'::text])))`
+- `ck_tax_policy_versions_status` (check): `CHECK ((status = ANY (ARRAY['draft'::text, 'published'::text, 'retired'::text])))`
+- `ck_tax_policy_versions_tax_mode` (check): `CHECK ((tax_mode = ANY (ARRAY['split_booking_tax'::text, 'no_tax_approved'::text])))`
+- `ck_tax_policy_versions_version_number_pos` (check): `CHECK ((version_number > 0))`
+- `ex_tax_policy_versions_no_overlap_published` (exclusion): `EXCLUDE USING gist (validity WITH &&) WHERE ((status = 'published'::text))`
+
+**Triggers:** `trg_tax_policy_versions_locked`, `trg_tax_policy_versions_updated_at`
 
 ## `tax_rates`
 

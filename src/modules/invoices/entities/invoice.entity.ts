@@ -8,6 +8,8 @@ import { Booking } from '../../bookings/entities/booking.entity';
 import { CustomerProfile } from '../../customers/entities/customer-profile.entity';
 import { InvoiceSequence } from '../../billing/entities/invoice-sequence.entity';
 import { StoredFile } from '../../uploads/entities/stored-file.entity';
+import { TaxPolicyVersion } from '../../billing/entities/tax-policy-version.entity';
+import { User } from '../../users/entities/user.entity';
 
 /** Issued tax documents. Immutable once issued; corrections go through credit notes. */
 @Entity('invoices')
@@ -15,18 +17,18 @@ export class Invoice {
   @PrimaryGeneratedColumn('uuid', { name: 'id' })
   id: string;
 
-  @Column({ name: 'invoice_number', type: 'varchar', length: 40 })
-  invoiceNumber: string;
+  @Column({ name: 'invoice_number', type: 'varchar', length: 40, nullable: true })
+  invoiceNumber: string | null;
 
-  @Column({ name: 'invoice_sequence_id', type: 'uuid' })
-  invoiceSequenceId: string;
+  @Column({ name: 'invoice_sequence_id', type: 'uuid', nullable: true })
+  invoiceSequenceId: string | null;
 
-  @ManyToOne(() => InvoiceSequence, { onDelete: 'RESTRICT', nullable: false })
+  @ManyToOne(() => InvoiceSequence, { onDelete: 'RESTRICT', nullable: true })
   @JoinColumn({ name: 'invoice_sequence_id', foreignKeyConstraintName: 'fk_invoices_invoice_sequence_id' })
-  invoiceSequence: Relation<InvoiceSequence>;
+  invoiceSequence: Relation<InvoiceSequence> | null;
 
-  @Column({ name: 'sequence_value', type: 'bigint', transformer: bigintTransformer })
-  sequenceValue: bigint;
+  @Column({ name: 'sequence_value', type: 'bigint', transformer: bigintTransformer, nullable: true })
+  sequenceValue: bigint | null;
 
   @Column({ name: 'booking_id', type: 'uuid' })
   bookingId: string;
@@ -98,6 +100,27 @@ export class Invoice {
 
   @Column({ name: 'issued_at', type: 'timestamptz', nullable: true })
   issuedAt: Date | null;
+
+  @Column({ name: 'tax_policy_version_id', type: 'uuid', nullable: true })
+  taxPolicyVersionId: string | null;
+
+  @ManyToOne(() => TaxPolicyVersion, { onDelete: 'RESTRICT', nullable: true })
+  @JoinColumn({ name: 'tax_policy_version_id', foreignKeyConstraintName: 'fk_invoices_tax_policy_version_id' })
+  taxPolicyVersion: Relation<TaxPolicyVersion> | null;
+
+  @Column({ name: 'created_by', type: 'uuid', nullable: true })
+  createdBy: string | null;
+
+  @ManyToOne(() => User, { onDelete: 'RESTRICT', nullable: true })
+  @JoinColumn({ name: 'created_by', foreignKeyConstraintName: 'fk_invoices_created_by' })
+  createdByRef: Relation<User> | null;
+
+  @Column({ name: 'issued_by', type: 'uuid', nullable: true })
+  issuedBy: string | null;
+
+  @ManyToOne(() => User, { onDelete: 'RESTRICT', nullable: true })
+  @JoinColumn({ name: 'issued_by', foreignKeyConstraintName: 'fk_invoices_issued_by' })
+  issuedByRef: Relation<User> | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;

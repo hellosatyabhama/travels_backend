@@ -5,6 +5,7 @@ import { bigintTransformer } from '../../../database/transformers/bigint.transfo
 import type { FleetPartnerEarningStatus } from '../enums/earnings.enum';
 import { CommissionVersion } from './commission-version.entity';
 import { DriverEarning } from './driver-earning.entity';
+import { FinancialJournal } from './financial-journal.entity';
 import { FleetPartner } from '../../fleet/entities/fleet-partner.entity';
 import { Trip } from '../../trips/entities/trip.entity';
 
@@ -65,6 +66,26 @@ export class FleetPartnerEarning {
 
   @Column({ name: 'earned_at', type: 'timestamptz' })
   earnedAt: Date;
+
+  @Column({ name: 'policy_snapshot', type: 'jsonb' })
+  policySnapshot: Record<string, unknown>;
+
+  @Column({ name: 'beneficiary_snapshot', type: 'jsonb' })
+  beneficiarySnapshot: Record<string, unknown>;
+
+  @Column({ name: 'journal_id', type: 'uuid', nullable: true })
+  journalId: string | null;
+
+  @ManyToOne(() => FinancialJournal, { onDelete: 'RESTRICT', nullable: true })
+  @JoinColumn({ name: 'journal_id', foreignKeyConstraintName: 'fk_fleet_partner_earnings_journal_id' })
+  journal: Relation<FinancialJournal> | null;
+
+  @Column({ name: 'reversal_journal_id', type: 'uuid', nullable: true })
+  reversalJournalId: string | null;
+
+  @ManyToOne(() => FinancialJournal, { onDelete: 'RESTRICT', nullable: true })
+  @JoinColumn({ name: 'reversal_journal_id', foreignKeyConstraintName: 'fk_fleet_partner_earnings_reversal_journal_id' })
+  reversalJournal: Relation<FinancialJournal> | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;

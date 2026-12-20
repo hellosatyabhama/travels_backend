@@ -3,6 +3,8 @@ import { createTestDataSource } from './support/test-db';
 import { dbError, inTx, q } from './support/helpers';
 import { DbFactory } from '../../src/database/factories/db-factory';
 
+const header = (m: any, id: string, cur = 'INR') => m.query(`INSERT INTO financial_journals (id, classification, source_type, source_id, currency, effective_at, idempotency_key) VALUES ($1,'adjustment','test',$1,$2,now(),$3)`, [id, cur, `t-${id}`]);
+
 describe('payments, refunds and billing invariants', () => {
   let ds: DataSource;
   beforeAll(async () => { ds = await createTestDataSource(); });
@@ -91,6 +93,7 @@ describe('payments, refunds and billing invariants', () => {
   it('rejects unbalanced ledger journals at commit and accepts balanced ones', () =>
     inTx(ds, async (m) => {
       const journal = (await q(m, `SELECT gen_random_uuid() AS id`))[0].id;
+      await header(m, journal);
       const entry = (dir: string, amount: number, key: string) =>
         q(m, `INSERT INTO financial_ledger_entries (journal_id, account_type, entry_type, direction, amount_minor, dedupe_key) VALUES ($1,'platform','adjustment',$2,$3,$4)`, [journal, dir, amount, key]);
       await entry('debit', 1000, `${journal}-1`);
@@ -101,12 +104,20 @@ describe('payments, refunds and billing invariants', () => {
   it('commits a balanced journal and enforces entry deduplication keys', async () => {
     const journal = (await ds.query(`SELECT gen_random_uuid() AS id`))[0].id;
     await ds.transaction(async (m) => {
+      await header(m, journal);
       await m.query(`INSERT INTO financial_ledger_entries (journal_id, account_type, entry_type, direction, amount_minor, dedupe_key) VALUES ($1,'platform','adjustment','debit',500,$2)`, [journal, `${journal}-d`]);
       await m.query(`INSERT INTO financial_ledger_entries (journal_id, account_type, entry_type, direction, amount_minor, dedupe_key) VALUES ($1,'platform','adjustment','credit',500,$2)`, [journal, `${journal}-c`]);
     });
+    // a committed journal can no longer be extended at all (another transaction), and a repeated dedupe key is refused inside the creating transaction
     await expect(
-      ds.query(`INSERT INTO financial_ledger_entries (journal_id, account_type, entry_type, direction, amount_minor, dedupe_key) VALUES ($1,'platform','adjustment','debit',1,$2)`, [journal, `${journal}-d`]),
-    ).rejects.toThrow(/uq_financial_ledger_entries|dedupe/);
+      ds.query(`INSERT INTO financial_ledger_entries (journal_id, account_type, entry_type, direction, amount_minor, dedupe_key) VALUES ($1,'platform','adjustment','debit',1,$2)`, [journal, `${journal}-x`]),
+    ).rejects.toThrow(/only be added by the transaction that created the journal/);
+    const j2 = (await ds.query(`SELECT gen_random_uuid() AS id`))[0].id;
+    await expect(ds.transaction(async (m) => {
+      await header(m, j2);
+      await m.query(`INSERT INTO financial_ledger_entries (journal_id, account_type, entry_type, direction, amount_minor, dedupe_key) VALUES ($1,'platform','adjustment','debit',5,$2)`, [j2, `${j2}-d`]);
+      await m.query(`INSERT INTO financial_ledger_entries (journal_id, account_type, entry_type, direction, amount_minor, dedupe_key) VALUES ($1,'platform','adjustment','debit',5,$2)`, [j2, `${j2}-d`]);
+    })).rejects.toThrow(/uq_financial_ledger_entries|dedupe/);
   });
 
   it('issues unique, gap-free invoice numbers under heavy concurrency within a series and financial year', async () => {

@@ -64,3 +64,12 @@ export const FinancialLedgerEntryDirection = {
   CREDIT: 'credit',
 } as const;
 export type FinancialLedgerEntryDirection = (typeof FinancialLedgerEntryDirection)[keyof typeof FinancialLedgerEntryDirection];
+
+export const FinancialJournalClassification = {
+  EARNING_RECOGNITION: 'earning_recognition',
+  EARNING_REVERSAL: 'earning_reversal',
+  PAYOUT_COMPLETION: 'payout_completion',
+  PAYOUT_REVERSAL: 'payout_reversal',
+  ADJUSTMENT: 'adjustment',
+} as const;
+export type FinancialJournalClassification = (typeof FinancialJournalClassification)[keyof typeof FinancialJournalClassification];

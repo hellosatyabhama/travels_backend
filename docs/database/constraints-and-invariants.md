@@ -1,6 +1,6 @@
 # Constraints and invariants
 
-_Generated counts: 173 primary keys, 407 foreign keys, 665 checks, 16 exclusion constraints, 229 triggers, 63 functions._
+_Generated counts: 180 primary keys, 440 foreign keys, 699 checks, 17 exclusion constraints, 251 triggers, 75 functions._
 
 ## Exclusion constraints
 
@@ -18,6 +18,7 @@ _Generated counts: 173 primary keys, 407 foreign keys, 665 checks, 16 exclusion 
 - `rescheduling_policy_rules.ex_rescheduling_policy_rules_no_overlapping_tiers`: `EXCLUDE USING gist (policy_version_id WITH =, hours_range WITH &&)`
 - `setting_versions.ex_setting_versions_no_overlap`: `EXCLUDE USING gist (setting_id WITH =, validity WITH &&)`
 - `tariff_versions.ex_tariff_versions_no_overlap_published`: `EXCLUDE USING gist (tariff_plan_id WITH =, validity WITH &&) WHERE ((status = 'published'::text))`
+- `tax_policy_versions.ex_tax_policy_versions_no_overlap_published`: `EXCLUDE USING gist (validity WITH &&) WHERE ((status = 'published'::text))`
 - `tax_rates.ex_tax_rates_no_overlap_active`: `EXCLUDE USING gist (code WITH =, validity WITH &&) WHERE ((status = 'active'::text))`
 - `vehicle_document_policies.ex_vehicle_document_policies_one_active_per_scope_period`: `EXCLUDE USING gist (scope_key WITH =, validity WITH &&) WHERE ((status = 'active'::text))`
 
@@ -74,6 +75,8 @@ _Generated counts: 173 primary keys, 407 foreign keys, 665 checks, 16 exclusion 
 | consent_records | `trg_consent_records_append_only` |
 | countries | `trg_countries_updated_at` |
 | credit_note_items | `trg_credit_note_items_append_only` |
+| credit_note_items | `trg_credit_note_items_draft_only` |
+| credit_notes | `trg_credit_notes_limit` |
 | credit_notes | `trg_credit_notes_locked` |
 | credit_notes | `trg_credit_notes_no_delete` |
 | credit_notes | `trg_credit_notes_updated_at` |
@@ -89,6 +92,7 @@ _Generated counts: 173 primary keys, 407 foreign keys, 665 checks, 16 exclusion 
 | driver_availability | `trg_driver_availability_updated_at` |
 | driver_documents | `trg_driver_documents_file_guard` |
 | driver_documents | `trg_driver_documents_updated_at` |
+| driver_earnings | `trg_driver_earnings_guard` |
 | driver_earnings | `trg_driver_earnings_no_delete` |
 | driver_earnings | `trg_driver_earnings_updated_at` |
 | driver_locations | `trg_driver_locations_event_guard` |
@@ -102,11 +106,16 @@ _Generated counts: 173 primary keys, 407 foreign keys, 665 checks, 16 exclusion 
 | enquiries | `trg_enquiries_updated_at` |
 | enquiry_status_history | `trg_enquiry_status_history_append_only` |
 | file_access_records | `trg_file_access_records_append_only` |
+| financial_exceptions | `trg_financial_exceptions_updated_at` |
+| financial_journals | `trg_financial_journals_append_only` |
+| financial_journals | `trg_financial_journals_shape` |
 | financial_ledger_entries | `trg_financial_ledger_entries_append_only` |
+| financial_ledger_entries | `trg_financial_ledger_entries_guard` |
 | financial_ledger_entries | `trg_ledger_journal_balance` |
 | fleet_partner_addresses | `trg_fleet_partner_addresses_updated_at` |
 | fleet_partner_documents | `trg_fleet_partner_documents_file_guard` |
 | fleet_partner_documents | `trg_fleet_partner_documents_updated_at` |
+| fleet_partner_earnings | `trg_fleet_partner_earnings_guard` |
 | fleet_partner_earnings | `trg_fleet_partner_earnings_no_delete` |
 | fleet_partner_earnings | `trg_fleet_partner_earnings_updated_at` |
 | fleet_partners | `trg_fleet_partners_updated_at` |
@@ -116,11 +125,14 @@ _Generated counts: 173 primary keys, 407 foreign keys, 665 checks, 16 exclusion 
 | inventory_pools | `trg_inventory_pools_updated_at` |
 | inventory_reservations | `trg_inventory_reservations_updated_at` |
 | invoice_items | `trg_invoice_items_append_only` |
+| invoice_items | `trg_invoice_items_draft_only` |
 | invoices | `trg_invoices_locked` |
 | invoices | `trg_invoices_no_delete` |
+| invoices | `trg_invoices_transition` |
 | invoices | `trg_invoices_updated_at` |
 | invoice_sequences | `trg_invoice_sequences_updated_at` |
 | invoice_tax_components | `trg_invoice_tax_components_append_only` |
+| invoice_tax_components | `trg_invoice_tax_components_draft_only` |
 | legal_documents | `trg_legal_documents_locked` |
 | legal_documents | `trg_legal_documents_updated_at` |
 | licence_vehicle_class_rules | `trg_licence_vehicle_class_rules_updated_at` |
@@ -154,8 +166,12 @@ _Generated counts: 173 primary keys, 407 foreign keys, 665 checks, 16 exclusion 
 | payment_transactions | `trg_payment_transactions_no_delete` |
 | payment_transactions | `trg_payment_transactions_transition` |
 | payment_transactions | `trg_payment_transactions_updated_at` |
+| payout_accounts | `trg_payout_accounts_guard` |
 | payout_accounts | `trg_payout_accounts_updated_at` |
+| payout_provider_events | `trg_payout_provider_events_append_only` |
+| payouts | `trg_payouts_guard` |
 | payouts | `trg_payouts_no_delete` |
+| payouts | `trg_payouts_release_items` |
 | payouts | `trg_payouts_updated_at` |
 | payout_status_history | `trg_payout_status_history_append_only` |
 | payout_transactions | `trg_payout_transactions_no_delete` |
@@ -206,6 +222,11 @@ _Generated counts: 173 primary keys, 407 foreign keys, 665 checks, 16 exclusion 
 | service_types | `trg_service_types_code_immutable` |
 | service_types | `trg_service_types_updated_at` |
 | setting_versions | `trg_setting_versions_append_only` |
+| settlement_items | `trg_settlement_items_guard` |
+| settlements | `trg_settlements_guard` |
+| settlements | `trg_settlements_no_delete` |
+| settlements | `trg_settlements_release_items` |
+| settlements | `trg_settlements_updated_at` |
 | sos_alerts | `trg_sos_alerts_updated_at` |
 | states | `trg_states_updated_at` |
 | stored_files | `trg_stored_files_guard` |
@@ -222,6 +243,8 @@ _Generated counts: 173 primary keys, 407 foreign keys, 665 checks, 16 exclusion 
 | tariff_rules | `trg_tariff_rules_updated_at` |
 | tariff_versions | `trg_tariff_versions_locked` |
 | tariff_versions | `trg_tariff_versions_updated_at` |
+| tax_policy_versions | `trg_tax_policy_versions_locked` |
+| tax_policy_versions | `trg_tax_policy_versions_updated_at` |
 | tax_rates | `trg_tax_rates_updated_at` |
 | tracking_sessions | `trg_tracking_sessions_guard` |
 | tracking_sessions | `trg_tracking_sessions_transition` |
@@ -268,18 +291,24 @@ _Generated counts: 173 primary keys, 407 foreign keys, 665 checks, 16 exclusion 
 - `fn_check_category_capacity()`
 - `fn_check_contact_verification()`
 - `fn_check_credential_token()`
+- `fn_check_credit_note_limit()`
 - `fn_check_driver_location_event()`
+- `fn_check_earning_change()`
 - `fn_check_fare_totals()`
+- `fn_check_invoice_change()`
 - `fn_check_journal_balance()`
+- `fn_check_journal_header()`
 - `fn_check_notification_transition()`
 - `fn_check_partner_membership()`
 - `fn_check_payment_allocation()`
+- `fn_check_payout_change()`
 - `fn_check_promotion_redemption()`
 - `fn_check_quote_offerable()`
 - `fn_check_refund_limit()`
 - `fn_check_refund_transaction_limit()`
 - `fn_check_review_eligibility()`
 - `fn_check_service_area_overlap()`
+- `fn_check_settlement_change()`
 - `fn_check_standing_assignment()`
 - `fn_check_tracking_session()`
 - `fn_check_tracking_session_transition()`
@@ -302,6 +331,10 @@ _Generated counts: 173 primary keys, 407 foreign keys, 665 checks, 16 exclusion 
 - `fn_forbid_locked_change()`
 - `fn_forbid_mutation()`
 - `fn_generate_reference(prefix text, len integer)`
+- `fn_guard_document_child()`
+- `fn_guard_ledger_line()`
+- `fn_guard_payout_account()`
+- `fn_guard_settlement_item()`
 - `fn_licence_class_compatible(p_driver uuid, p_vehicle_class text, p_on date)`
 - `fn_next_invoice_number(p_series text, p_financial_year text)`
 - `fn_payment_exception_guard()`
@@ -310,6 +343,8 @@ _Generated counts: 173 primary keys, 407 foreign keys, 665 checks, 16 exclusion 
 - `fn_reclaim_expired_holds()`
 - `fn_refund_transaction_transition()`
 - `fn_refund_transition()`
+- `fn_release_payout_items()`
+- `fn_release_settlement_items()`
 - `fn_set_updated_at()`
 - `fn_stored_files_guard()`
 - `fn_sync_driver_default_vehicle()`

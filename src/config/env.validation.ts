@@ -187,6 +187,29 @@ export const envValidationSchema = Joi.object({
   PAYMENT_RECONCILIATION_PAGE_SIZE: Joi.number().integer().min(10).max(100).default(100),
   PAYMENT_RECONCILIATION_MAX_PAGES: Joi.number().integer().min(1).max(200).default(20),
   DOCUMENT_RETENTION_DAYS: Joi.number().integer().min(1).max(36500).optional(),
+  // Phase 18 finance. Every switch is OFF and every business parameter is UNSET by default: an unset parameter blocks the operation that needs it (no silent zero tax,
+  // commission, hold or minimum). 'mock' is a deterministic test double and is rejected in production; there is no live payout provider.
+  FINANCE_LEDGER_POSTING_ENABLED: Joi.boolean().default(false),
+  FINANCE_INVOICING_ENABLED: Joi.boolean().default(false),
+  /** Tax is shown at invoice level only (no per-line allocation). Until a tax adviser accepts that presentation (D-FIN-03) a taxed invoice cannot be issued. */
+  FINANCE_INVOICE_LEVEL_TAX_ACCEPTED: Joi.boolean().default(false),
+  FINANCE_EARNINGS_ENABLED: Joi.boolean().default(false),
+  FINANCE_SETTLEMENT_ENABLED: Joi.boolean().default(false),
+  FINANCE_SELF_PAYOUT_REQUESTS_ENABLED: Joi.boolean().default(false),
+  FINANCE_ROUNDING_MODE: Joi.string().valid('half_up', 'floor', 'ceil').allow('').default(''),
+  FINANCE_COMPENSATION_MODEL: Joi.string().valid('driver_direct', 'owner_beneficiary').allow('').default(''),
+  FINANCE_COMMISSION_BASIS: Joi.string().valid('final_fare', 'final_fare_excluding_tax').allow('').default(''),
+  FINANCE_EARNING_HOLD_HOURS: Joi.string().pattern(/^[0-9]{1,5}$/).allow('').default(''),
+  FINANCE_MIN_PAYOUT_MINOR: Joi.string().pattern(/^[1-9][0-9]{0,14}$/).allow('').default(''),
+  FINANCE_MAX_PAYOUT_MINOR: Joi.string().pattern(/^[1-9][0-9]{0,14}$/).allow('').default(''),
+  PAYOUT_PROVIDER: Joi.string().valid('none', 'mock').default('none'),
+  PAYOUT_PROCESSING_ENABLED: Joi.boolean().default(false),
+  PAYOUT_WORKER_ENABLED: Joi.boolean().default(false),
+  PAYOUT_RECONCILIATION_ENABLED: Joi.boolean().default(false),
+  PAYOUT_LEASE_SECONDS: Joi.number().integer().min(30).max(900).default(120),
+  PAYOUT_PROVIDER_TIMEOUT_MS: Joi.number().integer().min(1000).max(120000).default(15000),
+  PAYOUT_MAX_ATTEMPTS: Joi.number().integer().min(1).max(10).default(3),
+  PAYOUT_WORKER_INTERVAL_SECONDS: Joi.number().integer().min(5).max(3600).default(30),
   // Phase 17 notifications. EVERYTHING external is OFF by default: with these defaults the app starts, creates no notification and contacts no provider.
   // 'mock' providers are deterministic test doubles (rejected in production). Workers and the orchestrator are separate switches from the providers.
   NOTIFICATION_ORCHESTRATOR_ENABLED: Joi.boolean().default(false),
@@ -240,6 +263,21 @@ export const envValidationSchema = Joi.object({
     }
     if (v.NODE_ENV === 'production' && ['NOTIFICATION_PUSH_PROVIDER', 'NOTIFICATION_EMAIL_PROVIDER', 'NOTIFICATION_SMS_PROVIDER', 'NOTIFICATION_WHATSAPP_PROVIDER'].some((k) => v[k] === 'mock')) {
       return helpers.message({ custom: 'NOTIFICATION_*_PROVIDER=mock is a test double and cannot be used in production' });
+    }
+    if (v.NODE_ENV === 'production' && v.PAYOUT_PROVIDER === 'mock') {
+      return helpers.message({ custom: 'PAYOUT_PROVIDER=mock is a test double and cannot be used in production' });
+    }
+    if (v.PAYOUT_LEASE_SECONDS * 1000 < v.PAYOUT_PROVIDER_TIMEOUT_MS + 10000) {
+      return helpers.message({ custom: 'PAYOUT_LEASE_SECONDS must exceed PAYOUT_PROVIDER_TIMEOUT_MS by at least 10 seconds, or a claim could expire while the provider call is still running' });
+    }
+    if ((v.PAYOUT_PROCESSING_ENABLED || v.PAYOUT_WORKER_ENABLED) && v.PAYOUT_PROVIDER === 'none') {
+      return helpers.message({ custom: 'PAYOUT_PROCESSING_ENABLED / PAYOUT_WORKER_ENABLED need a payout provider; PAYOUT_PROVIDER=none never sends anything' });
+    }
+    if (Boolean(v.FINANCE_MIN_PAYOUT_MINOR) !== Boolean(v.FINANCE_MAX_PAYOUT_MINOR)) {
+      return helpers.message({ custom: 'FINANCE_MIN_PAYOUT_MINOR and FINANCE_MAX_PAYOUT_MINOR must be set together (an unset limit is never treated as unlimited; leave both empty to keep payouts blocked)' });
+    }
+    if (v.FINANCE_MIN_PAYOUT_MINOR && v.FINANCE_MAX_PAYOUT_MINOR && BigInt(v.FINANCE_MAX_PAYOUT_MINOR) < BigInt(v.FINANCE_MIN_PAYOUT_MINOR)) {
+      return helpers.message({ custom: 'FINANCE_MAX_PAYOUT_MINOR must not be below FINANCE_MIN_PAYOUT_MINOR' });
     }
     if (v.NOTIFICATION_LEASE_SECONDS * 1000 < v.NOTIFICATION_PROVIDER_TIMEOUT_MS + 10000) {
       return helpers.message({ custom: 'NOTIFICATION_LEASE_SECONDS must exceed NOTIFICATION_PROVIDER_TIMEOUT_MS by at least 10 seconds, or a claim could expire while the provider call is still running' });

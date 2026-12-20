@@ -85,7 +85,11 @@ export async function createAuthApp(options: AppOptions = {}): Promise<TestCtx> 
     processor: app.get(AuthMailProcessor),
     passwords: app.get(PasswordService),
     box: app.get(SecretBoxService),
-    close: () => app.close(),
+    // bounded shutdown: a hung close (an unreleased connection, a stuck worker) fails the suite after 30 s with a named error instead of stalling the run (no forceExit)
+    close: async () => {
+      let timer: NodeJS.Timeout | undefined;
+      try { await Promise.race([app.close(), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('TEST_TEARDOWN_TIMEOUT: app.close() did not finish within 30 s')), 30_000); })]); } finally { if (timer) clearTimeout(timer); }
+    },
   };
 }
 

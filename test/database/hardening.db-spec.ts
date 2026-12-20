@@ -2,6 +2,8 @@ import { DataSource } from 'typeorm';
 import { createTestDataSource } from './support/test-db';
 import { inTx, q } from './support/helpers';
 
+const header = (m: any, id: string, cur = 'INR') => m.query(`INSERT INTO financial_journals (id, classification, source_type, source_id, currency, effective_at, idempotency_key) VALUES ($1,'adjustment','test',$1,$2,now(),$3)`, [id, cur, `t-${id}`]);
+
 describe('architecture hardening guards', () => {
   let ds: DataSource;
   beforeAll(async () => { ds = await createTestDataSource(); });
@@ -12,7 +14,7 @@ describe('architecture hardening guards', () => {
       `SELECT proname, prosecdef, proconfig FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
         WHERE n.nspname = 'public' AND proname LIKE 'fn\_%'`,
     );
-    expect(rows.length).toBe(63); // Phase 17 adds 1 (fn_check_notification_transition: managed notification content immutability and status transitions); Phase 16 adds 9 (the two lifecycle triggers fn_end_tracking_on_trip_change and fn_end_tracking_on_assignment_change, and tracking session guard and transition guard, end-sessions, driver-location event guard, latest-location ordered upsert, partition ensure and default-partition count); Phase 15 adds 3 (trip transition guard, trip-assignment booking guard, assignment transition guard); Phase 14 adds 5 (payment-order, payment-transaction, refund and refund-transaction transition guards, exception guard); Phase 13 adds 3 (booking commercial guard, booking terminal guard, promotion limit guard); Phase 12 adds 2 (service-area overlap guard, quote offerability guard); Phase 11.18 adds 4 (licence compatibility, pair blockers, standing guard, default-vehicle sync; the booking guard is replaced in place); Phase 11.14 adds the 3 shared driver evaluation functions; Phase 11.11 adds the 4 shared vehicle evaluation functions; 25 + fn_stored_files_guard + fn_document_file_guard (11.2) + fn_vehicle_photo_guard + fn_vehicle_photo_sync_primary (11.9)
+    expect(rows.length).toBe(75); // Phase 17 adds 1 (fn_check_notification_transition: managed notification content immutability and status transitions); Phase 16 adds 9 (the two lifecycle triggers fn_end_tracking_on_trip_change and fn_end_tracking_on_assignment_change, and tracking session guard and transition guard, end-sessions, driver-location event guard, latest-location ordered upsert, partition ensure and default-partition count); Phase 15 adds 3 (trip transition guard, trip-assignment booking guard, assignment transition guard); Phase 14 adds 5 (payment-order, payment-transaction, refund and refund-transaction transition guards, exception guard); Phase 13 adds 3 (booking commercial guard, booking terminal guard, promotion limit guard); Phase 12 adds 2 (service-area overlap guard, quote offerability guard); Phase 11.18 adds 4 (licence compatibility, pair blockers, standing guard, default-vehicle sync; the booking guard is replaced in place); Phase 11.14 adds the 3 shared driver evaluation functions; Phase 11.11 adds the 4 shared vehicle evaluation functions; 25 + fn_stored_files_guard + fn_document_file_guard (11.2) + fn_vehicle_photo_guard + fn_vehicle_photo_sync_primary (11.9)
     expect(rows.filter((r: any) => r.prosecdef)).toEqual([]);
     const unpinned = rows.filter((r: any) => !(r.proconfig ?? []).some((c: string) => c.startsWith('search_path=')));
     expect(unpinned.map((r: any) => r.proname)).toEqual([]);
@@ -42,25 +44,32 @@ describe('architecture hardening guards', () => {
     expect(rows).toEqual([]);
   });
 
-  it('requires ledger journals to balance per currency, not across currencies', () =>
+  it('rejects an unbalanced journal at commit and a line whose currency differs from its journal header', () =>
     inTx(ds, async (m) => {
       const journal = (await q(m, `SELECT gen_random_uuid() AS id`))[0].id;
-      const entry = (dir: string, cur: string, key: string) =>
-        q(m, `INSERT INTO financial_ledger_entries (journal_id, account_type, entry_type, direction, amount_minor, currency, dedupe_key) VALUES ($1,'platform','adjustment',$2,100,$3,$4)`, [journal, dir, cur, key]);
-      await entry('debit', 'INR', `${journal}-1`);
-      await entry('credit', 'USD', `${journal}-2`);
+      await header(m, journal);
+      const entry = (dir: string, cur: string, amount: number, key: string) =>
+        q(m, `INSERT INTO financial_ledger_entries (journal_id, account_type, entry_type, direction, amount_minor, currency, dedupe_key) VALUES ($1,'platform','adjustment',$2,$3,$4,$5)`, [journal, dir, amount, cur, key]);
+      await entry('debit', 'INR', 100, `${journal}-1`);
+      await entry('credit', 'INR', 90, `${journal}-2`);
       await expect(q(m, `SET CONSTRAINTS ALL IMMEDIATE`)).rejects.toThrow(/unbalanced by/);
     }));
 
-  it('accepts a journal balanced in each currency', () =>
+  it('refuses a line in another currency than its journal (a journal is single-currency)', () =>
     inTx(ds, async (m) => {
       const journal = (await q(m, `SELECT gen_random_uuid() AS id`))[0].id;
-      const entry = (dir: string, cur: string, key: string) =>
-        q(m, `INSERT INTO financial_ledger_entries (journal_id, account_type, entry_type, direction, amount_minor, currency, dedupe_key) VALUES ($1,'platform','adjustment',$2,100,$3,$4)`, [journal, dir, cur, key]);
-      for (const [i, cur] of ['INR', 'USD'].entries()) {
-        await entry('debit', cur, `${journal}-d${i}`);
-        await entry('credit', cur, `${journal}-c${i}`);
-      }
+      await header(m, journal);
+      await expect(q(m, `INSERT INTO financial_ledger_entries (journal_id, account_type, entry_type, direction, amount_minor, currency, dedupe_key) VALUES ($1,'platform','adjustment','debit',100,'USD',$2)`, [journal, `${journal}-1`])).rejects.toThrow(/currency differs/);
+    }));
+
+  it('accepts a balanced journal of two lines', () =>
+    inTx(ds, async (m) => {
+      const journal = (await q(m, `SELECT gen_random_uuid() AS id`))[0].id;
+      await header(m, journal);
+      const entry = (dir: string, key: string) =>
+        q(m, `INSERT INTO financial_ledger_entries (journal_id, account_type, entry_type, direction, amount_minor, currency, dedupe_key) VALUES ($1,'platform','adjustment',$2,100,'INR',$3)`, [journal, dir, key]);
+      await entry('debit', `${journal}-d`);
+      await entry('credit', `${journal}-c`);
       await expect(q(m, `SET CONSTRAINTS ALL IMMEDIATE`)).resolves.toBeDefined();
     }));
 
@@ -69,6 +78,6 @@ describe('architecture hardening guards', () => {
       `SELECT count(*)::int n FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace ns ON ns.oid = c.relnamespace
         WHERE NOT t.tgisinternal AND t.tgparentid = 0 AND ns.nspname = 'public'`,
     );
-    expect(n[0].n).toBe(229); // Phase 17 adds 3 (notifications transition guard, notification_event_ledger updated_at, notification_orchestrator_state updated_at); Phase 16 adds 5 (trips and booking_assignments lifecycle triggers end tracking sessions, plus tracking session guard and transition, driver-location event guard; clones on partitions are excluded so the count does not depend on how many monthly partitions exist); Phase 15 adds 3 (trip transition, trip-assignment booking, assignment transition); Phase 14 adds 12 (transition + immutability guards on payment orders, transactions, refunds and refund transactions; exception guard, immutability, no-delete, updated_at); Phase 13 adds 3 triggers (bookings commercial, bookings terminal, promotion redemption limits); Phase 12 adds 5 (3 code-immutability, service-area overlap, quote offerability); 11.18: licence rules updated_at + standing guard + default-vehicle sync; 187 + 4 (11.2) + vehicle_photos updated_at, guard, sync + vehicle_document_policies updated_at (11.9)
+    expect(n[0].n).toBe(229 + 22); // Phase 17 adds 3 (notifications transition guard, notification_event_ledger updated_at, notification_orchestrator_state updated_at); Phase 16 adds 5 (trips and booking_assignments lifecycle triggers end tracking sessions, plus tracking session guard and transition, driver-location event guard; clones on partitions are excluded so the count does not depend on how many monthly partitions exist); Phase 15 adds 3 (trip transition, trip-assignment booking, assignment transition); Phase 14 adds 12 (transition + immutability guards on payment orders, transactions, refunds and refund transactions; exception guard, immutability, no-delete, updated_at); Phase 13 adds 3 triggers (bookings commercial, bookings terminal, promotion redemption limits); Phase 12 adds 5 (3 code-immutability, service-area overlap, quote offerability); 11.18: licence rules updated_at + standing guard + default-vehicle sync; 187 + 4 (11.2) + vehicle_photos updated_at, guard, sync + vehicle_document_policies updated_at (11.9)
   });
 });

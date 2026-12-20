@@ -1,0 +1,13 @@
+{
+  "moduleFileExtensions": ["js", "json", "ts"],
+  "rootDir": ".",
+  "testEnvironment": "node",
+  "testRegex": ".e2e-spec.ts$",
+  "transform": {
+    "^.+\\.(t|j)s$": "ts-jest"
+  },
+  "globalSetup": "<rootDir>/support/e2e-global-setup.ts",
+  "setupFiles": ["<rootDir>/support/auth-env.ts"],
+  "setupFilesAfterEnv": ["<rootDir>/support/e2e-isolation.ts"],
+  "testTimeout": 60000
+}

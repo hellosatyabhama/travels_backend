@@ -5,7 +5,9 @@ import { bigintTransformer } from '../../../database/transformers/bigint.transfo
 import type { CreditNoteStatus } from '../enums/invoices.enum';
 import { Invoice } from './invoice.entity';
 import { InvoiceSequence } from '../../billing/entities/invoice-sequence.entity';
+import { Refund } from '../../refunds/entities/refund.entity';
 import { StoredFile } from '../../uploads/entities/stored-file.entity';
+import { User } from '../../users/entities/user.entity';
 
 /** Credit notes against an issued invoice. Immutable once issued. */
 @Entity('credit_notes')
@@ -13,18 +15,18 @@ export class CreditNote {
   @PrimaryGeneratedColumn('uuid', { name: 'id' })
   id: string;
 
-  @Column({ name: 'credit_note_number', type: 'varchar', length: 40 })
-  creditNoteNumber: string;
+  @Column({ name: 'credit_note_number', type: 'varchar', length: 40, nullable: true })
+  creditNoteNumber: string | null;
 
-  @Column({ name: 'invoice_sequence_id', type: 'uuid' })
-  invoiceSequenceId: string;
+  @Column({ name: 'invoice_sequence_id', type: 'uuid', nullable: true })
+  invoiceSequenceId: string | null;
 
-  @ManyToOne(() => InvoiceSequence, { onDelete: 'RESTRICT', nullable: false })
+  @ManyToOne(() => InvoiceSequence, { onDelete: 'RESTRICT', nullable: true })
   @JoinColumn({ name: 'invoice_sequence_id', foreignKeyConstraintName: 'fk_credit_notes_invoice_sequence_id' })
-  invoiceSequence: Relation<InvoiceSequence>;
+  invoiceSequence: Relation<InvoiceSequence> | null;
 
-  @Column({ name: 'sequence_value', type: 'bigint', transformer: bigintTransformer })
-  sequenceValue: bigint;
+  @Column({ name: 'sequence_value', type: 'bigint', transformer: bigintTransformer, nullable: true })
+  sequenceValue: bigint | null;
 
   @Column({ name: 'invoice_id', type: 'uuid' })
   invoiceId: string;
@@ -60,6 +62,30 @@ export class CreditNote {
 
   @Column({ name: 'issued_at', type: 'timestamptz', nullable: true })
   issuedAt: Date | null;
+
+  @Column({ name: 'refund_id', type: 'uuid', nullable: true })
+  refundId: string | null;
+
+  @ManyToOne(() => Refund, { onDelete: 'RESTRICT', nullable: true })
+  @JoinColumn({ name: 'refund_id', foreignKeyConstraintName: 'fk_credit_notes_refund_id' })
+  refund: Relation<Refund> | null;
+
+  @Column({ name: 'idempotency_key', type: 'varchar', length: 200, nullable: true })
+  idempotencyKey: string | null;
+
+  @Column({ name: 'created_by', type: 'uuid', nullable: true })
+  createdBy: string | null;
+
+  @ManyToOne(() => User, { onDelete: 'RESTRICT', nullable: true })
+  @JoinColumn({ name: 'created_by', foreignKeyConstraintName: 'fk_credit_notes_created_by' })
+  createdByRef: Relation<User> | null;
+
+  @Column({ name: 'issued_by', type: 'uuid', nullable: true })
+  issuedBy: string | null;
+
+  @ManyToOne(() => User, { onDelete: 'RESTRICT', nullable: true })
+  @JoinColumn({ name: 'issued_by', foreignKeyConstraintName: 'fk_credit_notes_issued_by' })
+  issuedByRef: Relation<User> | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;

@@ -74,6 +74,13 @@ export const PERMISSIONS: { resource: string; action: string; description?: stri
   ...p('profile', 'manage'),
   ...p('partner_fleet', 'read', 'manage'),
   ...p('partner_earnings', 'read'),
+  // Phase 18 (finance). Sensitive ones (settlement approval, payout processing, destination verification, policy publication, exception resolution) are
+  // held by FINANCE and SUPER_ADMIN only; the *_own ones are self-service and scoped to the authenticated beneficiary in code.
+  ...p('invoices', 'read_own'),
+  ...p('finance', 'manage_policies', 'reconcile', 'resolve_exceptions'),
+  ...p('settlements', 'read', 'approve'),
+  ...p('payouts', 'process', 'read_own', 'request_own'),
+  ...p('payout_accounts', 'manage_own', 'verify'),
 ];
 
 const code = (x: { resource: string; action: string }) => `${x.resource}:${x.action}`;
@@ -82,7 +89,7 @@ const list = (s: string) => s.trim().split(/\s+/);
 
 export const ROLE_PERMISSIONS: Record<string, string[]> = {
   SUPER_ADMIN: ALL,
-  ADMIN: ALL.filter((c) => !['roles:manage', 'users:assign_roles', 'payouts:approve'].includes(c)),
+  ADMIN: ALL.filter((c) => !['roles:manage', 'users:assign_roles', 'payouts:approve', 'payouts:process', 'settlements:approve', 'payout_accounts:verify', 'finance:manage_policies', 'finance:resolve_exceptions'].includes(c)),
   OPERATIONS: list(`
     catalogue:read customers:read quotes:read bookings:read bookings:create_on_behalf bookings:update bookings:cancel bookings:confirm
     booking_changes:approve inventory:read inventory:manage payments:read refunds:read dispatch:read dispatch:assign dispatch:reassign
@@ -97,6 +104,7 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
   FINANCE: list(`
     bookings:read customers:read tariffs:read taxes:manage payments:read payments:reconcile refunds:read refunds:approve refunds:process
     invoices:read invoices:issue invoices:credit_note earnings:read earnings:manage payouts:read payouts:request payouts:approve
+    settlements:read settlements:approve payouts:process payout_accounts:verify finance:manage_policies finance:reconcile finance:resolve_exceptions
     reports:read reports:export uploads:read
   `),
   SUPPORT: list(`
@@ -105,11 +113,11 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
   `),
   CUSTOMER: list(`
     quotes:create bookings:create bookings:read_own booking_changes:request payments:pay support:create reviews:create profile:manage
-    safety:trigger_sos tracking:read
+    safety:trigger_sos tracking:read invoices:read_own
   `),
   DRIVER: list(`
     assignments:respond trips:execute tracking:share availability:manage_own documents:upload_own earnings:read_own
-    support:create safety:trigger_sos profile:manage
+    support:create safety:trigger_sos profile:manage payouts:read_own payouts:request_own payout_accounts:manage_own
   `),
-  FLEET_PARTNER: list(`partner_fleet:read partner_fleet:manage partner_earnings:read`),
+  FLEET_PARTNER: list(`partner_fleet:read partner_fleet:manage partner_earnings:read payouts:read_own payouts:request_own payout_accounts:manage_own`),
 };

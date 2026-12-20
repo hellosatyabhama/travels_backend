@@ -209,17 +209,17 @@ describe('tracking concurrency (Phase 16.2, disposable database)', () => {
     expect((await ds.query(`SELECT fn_ensure_driver_location_partitions(8) AS n`))[0].n).toBe(0);
   }, 60_000);
 
-  it('permission synchronisation from the Phase 15 baseline: removing tracking:history and tracking:manage and re-seeding restores 9/114/335 (the Phase 17 total), and a second run changes nothing, and a second run changes nothing', async () => {
+  it('permission synchronisation from the Phase 15 baseline: removing tracking:history and tracking:manage and re-seeding restores 9/125/366 (the Phase 17 total), and a second run changes nothing, and a second run changes nothing', async () => {
     const counts = async () => (await ds.query(`SELECT (SELECT count(*)::int FROM roles) roles, (SELECT count(*)::int FROM permissions) perms, (SELECT count(*)::int FROM role_permissions) maps`))[0];
     for (const code of ['tracking:history', 'tracking:manage']) {
       await ds.query(`DELETE FROM role_permissions WHERE permission_id = (SELECT id FROM permissions WHERE code = $1)`, [code]);
       await ds.query(`DELETE FROM permissions WHERE code = $1`, [code]);
     }
-    expect(await counts()).toEqual({ roles: 9, perms: 112, maps: 329 }); // tracking:history and tracking:manage (six mappings) removed; the four Phase 17 permissions stay
+    expect(await counts()).toEqual({ roles: 9, perms: 123, maps: 360 }); // tracking:history and tracking:manage (six mappings) removed; the Phase 17 and Phase 18 permissions stay
     await seedReferenceData(ds);
-    expect(await counts()).toEqual({ roles: 9, perms: 114, maps: 335 });
+    expect(await counts()).toEqual({ roles: 9, perms: 125, maps: 366 });
     await seedReferenceData(ds);
-    expect(await counts()).toEqual({ roles: 9, perms: 114, maps: 335 });
+    expect(await counts()).toEqual({ roles: 9, perms: 125, maps: 366 });
     for (const code of ['tracking:history', 'tracking:manage']) {
       const holders = (await ds.query(`SELECT r.code FROM role_permissions rp JOIN roles r ON r.id = rp.role_id JOIN permissions p ON p.id = rp.permission_id WHERE p.code = $1 ORDER BY 1`, [code])).map((r: any) => r.code);
       expect(holders).toEqual(['ADMIN', 'OPERATIONS', 'SUPER_ADMIN']);

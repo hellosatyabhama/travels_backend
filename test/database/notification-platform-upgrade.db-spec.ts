@@ -14,8 +14,11 @@ describe('notification platform migration (44) upgrade from the Phase 16 schema'
     await recreateDatabase(NAME);
     ds = await createTestDataSource(NAME);
     await ds.runMigrations({ transaction: 'all' });
+    await ds.undoLastMigration({ transaction: 'each' }); // Phase 18 (migration 45), empty: the revert is permitted
     await ds.undoLastMigration({ transaction: 'each' }); // empty Phase 17 state: the revert is permitted and returns the Phase 16 schema
   }, 300_000);
+  /** Applies migration 44 only: run everything pending, then undo the later (Phase 18) migration, which is empty here and so may be reverted. */
+  const apply44 = async () => { await ds.runMigrations({ transaction: 'all' }); await ds.undoLastMigration({ transaction: 'each' }); };
   afterAll(async () => { await ds.destroy(); await recreateDatabase(NAME); });
 
   const n = async (sql: string, p: unknown[] = []) => Number((await ds.query(sql, p))[0].n);
@@ -51,7 +54,7 @@ describe('notification platform migration (44) upgrade from the Phase 16 schema'
   }, 120_000);
 
   it('applies migration 44 without losing or changing existing rows', async () => {
-    await ds.runMigrations({ transaction: 'all' });
+    await apply44();
     expect(await n(`SELECT count(*) n FROM schema_migrations`)).toBe(44);
     const after = await snapshot();
     expect(after).toEqual({ ...before, tables: before.tables + 2 }); // exactly two new tables (notification_event_ledger, notification_orchestrator_state)
@@ -73,7 +76,7 @@ describe('notification platform migration (44) upgrade from the Phase 16 schema'
     const counts = async () => (await ds.query(`SELECT (SELECT count(*)::int FROM roles) roles, (SELECT count(*)::int FROM permissions) perms, (SELECT count(*)::int FROM role_permissions) maps, (SELECT count(*)::int FROM notification_templates) templates`))[0];
     await seedReferenceData(ds); const first = await counts(); await seedReferenceData(ds);
     expect(await counts()).toEqual(first);
-    expect(first).toMatchObject({ roles: 9, perms: 114, maps: 335 });
+    expect(first).toMatchObject({ roles: 9, perms: 125, maps: 366 });
   }, 120_000);
 
   it('refuses to revert once Phase 17 data exists, leaves the schema untouched, and allows it again when that data is gone', async () => {
@@ -91,8 +94,8 @@ describe('notification platform migration (44) upgrade from the Phase 16 schema'
   }, 120_000);
 
   it('re-applies cleanly after the revert and the result matches the first application', async () => {
-    await ds.runMigrations({ transaction: 'all' });
-    expect(await ds.showMigrations()).toBe(false);
+    await apply44();
+    expect(await ds.showMigrations()).toBe(true); // only the later Phase 18 migration is pending
     expect(await n(`SELECT count(*) n FROM schema_migrations`)).toBe(44);
     expect(await hasColumn('device_tokens', 'token_hash')).toBe(true);
   }, 120_000);
@@ -105,7 +108,7 @@ describe('notification platform migration (44) upgrade from the Phase 16 schema'
     expect(await hasColumn('device_tokens', 'token_hash')).toBe(false);
     expect(await n(`SELECT count(*) n FROM schema_migrations`)).toBe(43);
     await ds.query(`DROP TABLE notification_event_ledger`);
-    await ds.runMigrations({ transaction: 'all' });
+    await apply44();
     expect(await n(`SELECT count(*) n FROM schema_migrations`)).toBe(44);
   }, 120_000);
 });

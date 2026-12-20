@@ -1,6 +1,6 @@
 # Entity inventory
 
-_Generated from the live schema by `npm run db:docs`. 172 tables._
+_Generated from the live schema by `npm run db:docs`. 179 tables._
 
 | Table | Domain | Kind | Columns | FKs | Description |
 |---|---|---|---|---|---|
@@ -38,7 +38,7 @@ _Generated from the live schema by `npm run db:docs`. 172 tables._
 | `consent_records` | customers | audit | 8 | 2 | Append-only consent grants and withdrawals against a specific legal document version. |
 | `countries` | catalogue | master | 9 | 0 | ISO 3166 countries (India-first). |
 | `credit_note_items` | billing | historical | 8 | 2 | Credit note lines. |
-| `credit_notes` | billing | transactional | 15 | 3 | Credit notes against an issued invoice. Immutable once issued. |
+| `credit_notes` | billing | transactional | 19 | 6 | Credit notes against an issued invoice. Immutable once issued. |
 | `customer_addresses` | customers | master | 19 | 1 | Saved customer addresses with validated coordinates. |
 | `customer_preferences` | customers | configuration | 7 | 1 | Language and privacy preferences. Notification channel preferences live in notification_preferences. |
 | `customer_profiles` | customers | master | 12 | 2 | Customer domain profile linked 1:1 to a centralised user. No credentials stored here. |
@@ -50,7 +50,7 @@ _Generated from the live schema by `npm run db:docs`. 172 tables._
 | `document_verifications` | fleet | audit | 8 | 4 | Append-only review trail for vehicle, driver and partner documents (explicit FKs, no polymorphism). |
 | `driver_availability` | fleet | configuration | 10 | 1 | Recurring weekly working windows in local (Asia/Kolkata) time. Overnight windows are split. |
 | `driver_documents` | fleet | master | 15 | 4 | Driver documents (licence, ID, police verification ...). |
-| `driver_earnings` | billing | transactional | 16 | 4 | Per-trip driver earning snapshot; unique per (driver, trip, bill version) so repeated completion cannot duplicate earnings. |
+| `driver_earnings` | billing | transactional | 20 | 6 | Per-trip driver earning snapshot; unique per (driver, trip, bill version) so repeated completion cannot duplicate earnings. |
 | `driver_location_latest` | trips | transactional | 13 | 4 | Latest accepted location per driver while a tracking session is active (upserted in event order, deleted when the session ends). Supports nearest-driver spatial queries. |
 | `driver_locations` | trips | event | 17 | 4 | High-volume location history, range-partitioned monthly by recorded_at. Every point names its tracking session, trip, driver, assignment and vehicle; retention is a separate, not yet approved, operation. |
 | `driver_profiles` | fleet | master | 22 | 4 | Driver domain profile. Approval/eligibility is independent of authentication status. |
@@ -62,10 +62,13 @@ _Generated from the live schema by `npm run db:docs`. 172 tables._
 | `enquiries` | administration | transactional | 18 | 3 | Public travel enquiries captured from website/app/phone. |
 | `enquiry_status_history` | administration | historical | 8 | 2 | Append-only follow-up and status history of an enquiry. |
 | `file_access_records` | administration | audit | 7 | 2 | Append-only log of access to stored files (no public paths are ever issued). |
-| `financial_ledger_entries` | billing | audit | 17 | 5 | Append-only single-entry sub-ledger with explicit debit/credit and journal grouping. Each journal must balance at commit (deferred trigger). |
+| `financial_exceptions` | payments | transactional | 19 | 4 | Financial exceptions: blocked operations (missing policy or configuration) and reconciliation discrepancies. Resolved only through an authorised, audited action; records are never silently corrected. |
+| `financial_journals` | billing | audit | 15 | 2 | Journal headers of the financial ledger: one row per atomic posting, with its source, idempotency reference and optional reversal link. Lines are financial_ledger_entries. |
+| `financial_ledger_entries` | billing | audit | 17 | 6 | Append-only single-entry sub-ledger with explicit debit/credit and journal grouping. Each journal must balance at commit (deferred trigger). |
+| `financial_reconciliation_runs` | payments | transactional | 9 | 1 | Read-only financial reconciliation runs. A run records what was checked and which exceptions it raised; it never changes financial records. |
 | `fleet_partner_addresses` | fleet | master | 14 | 1 | Registered / operating / billing addresses of a partner. |
 | `fleet_partner_documents` | fleet | master | 15 | 4 | Partner KYC / business documents. |
-| `fleet_partner_earnings` | billing | transactional | 15 | 4 | Per-trip fleet partner earning snapshot. |
+| `fleet_partner_earnings` | billing | transactional | 19 | 6 | Per-trip fleet partner earning snapshot. |
 | `fleet_partner_users` | fleet | association | 7 | 2 | Membership of platform users in a fleet partner organisation. |
 | `fleet_partners` | fleet | master | 19 | 1 | Fleet operators (individual or business). Self-service portal is a future phase. |
 | `idempotency_records` | platform | integration | 13 | 1 | Scoped idempotency keys with request fingerprints. Same key + different fingerprint = conflict. |
@@ -75,7 +78,7 @@ _Generated from the live schema by `npm run db:docs`. 172 tables._
 | `invoice_items` | billing | historical | 11 | 1 | Invoice line items (immutable). |
 | `invoice_sequences` | billing | configuration | 7 | 0 | Gap-free per-series, per-financial-year counters. Allocate with fn_next_invoice_number (row lock). |
 | `invoice_tax_components` | billing | historical | 8 | 2 | Tax breakdown (CGST/SGST/IGST/cess) per invoice or item. |
-| `invoices` | billing | transactional | 23 | 6 | Issued tax documents. Immutable once issued; corrections go through credit notes. |
+| `invoices` | billing | transactional | 26 | 9 | Issued tax documents. Immutable once issued; corrections go through credit notes. |
 | `legal_documents` | customers | master | 14 | 1 | Versioned legal texts (terms, privacy, cancellation policy, consents). Reused by CMS policy pages. |
 | `licence_vehicle_class_rules` | fleet | configuration | 13 | 1 | Approved driving-licence class to vehicle class compatibility rules (Phase 11.18, D-30). No official mapping is seeded; no rule means incompatible. |
 | `mfa_recovery_codes` | identity | master | 5 | 1 | Hashed single-use MFA recovery codes. |
@@ -100,11 +103,12 @@ _Generated from the live schema by `npm run db:docs`. 172 tables._
 | `payment_reconciliations` | payments | transactional | 11 | 1 | Reconciliation runs against provider settlement reports. |
 | `payment_status_history` | payments | historical | 8 | 2 | Append-only payment order status transitions. |
 | `payment_transactions` | payments | transactional | 15 | 2 | Money movements with explicit direction. Never deleted. |
-| `payout_accounts` | billing | master | 17 | 2 | Beneficiary accounts. Account numbers / UPI IDs are encrypted and excluded from default selection. |
+| `payout_accounts` | billing | master | 19 | 3 | Beneficiary accounts. Account numbers / UPI IDs are encrypted and excluded from default selection. |
 | `payout_items` | billing | association | 7 | 3 | Earnings included in a payout. An earning can be in at most one included payout. |
+| `payout_provider_events` | billing | integration | 8 | 1 | Replay protection and audit of payout provider callbacks/status polls: one row per provider event id. Only a hash of the payload is kept. |
 | `payout_status_history` | billing | historical | 7 | 2 | Append-only payout status transitions. |
 | `payout_transactions` | billing | transactional | 13 | 1 | Provider payout executions (outbound money movement). |
-| `payouts` | billing | transactional | 18 | 3 | Payout requests with maker-checker approval. |
+| `payouts` | billing | transactional | 27 | 6 | Payout requests with maker-checker approval. |
 | `permissions` | identity | configuration | 7 | 0 | Granular permission definitions in resource:action form. |
 | `places` | catalogue | master | 12 | 1 | Airports, railway stations, hotels, landmarks and other pick-up / drop-off locations. |
 | `policy_definitions` | pricing | configuration | 7 | 0 | Policy families (cancellation, rescheduling, no-show). |
@@ -139,6 +143,8 @@ _Generated from the live schema by `npm run db:docs`. 172 tables._
 | `service_areas` | catalogue | master | 16 | 1 | Operating zones with PostGIS boundaries and operational lead/buffer settings. |
 | `service_types` | catalogue | master | 11 | 0 | Travel service types (local, airport transfer, outstation, ...). Seeded reference data. |
 | `setting_versions` | administration | historical | 10 | 2 | Append-only effective-dated values of a setting. Non-overlapping validity per setting. |
+| `settlement_items` | billing | association | 7 | 3 | Earnings included in a settlement. An earning can be in at most one ACTIVE settlement (partial unique indexes). |
+| `settlements` | billing | transactional | 15 | 4 | A settlement groups the available earnings of ONE beneficiary that are proposed for payment. Approval is maker-checker and freezes the amount. |
 | `sos_alerts` | support | event | 12 | 5 | SOS triggers with location snapshot. Response workflow is operational, not guaranteed emergency response. |
 | `states` | catalogue | master | 8 | 1 | States / union territories. |
 | `stored_files` | administration | master | 25 | 1 | Metadata for files held in private storage. Binary content is never stored in PostgreSQL. |
@@ -153,6 +159,7 @@ _Generated from the live schema by `npm run db:docs`. 172 tables._
 | `tariff_plans` | pricing | configuration | 13 | 5 | Applicability envelope of a tariff (service type x area x category x route x package). |
 | `tariff_rules` | pricing | configuration | 16 | 2 | Conditional adjustments attached to a tariff version (peak, time-of-day, date-range, slabs). |
 | `tariff_versions` | pricing | configuration | 32 | 2 | Immutable-once-published tariff parameters. Quotes/bookings keep the version they accepted. |
+| `tax_policy_versions` | billing | configuration | 15 | 3 | Effective-dated, immutable-once-published tax presentation policy for invoices. No rates live here: tax amounts come from the booking's frozen quote; the policy only says how they are split into components and rounded. No version is seeded. |
 | `tax_rates` | pricing | configuration | 12 | 0 | Configurable tax rates with effective dating. No rates are seeded (tax treatment requires accounting confirmation). |
 | `tracking_sessions` | trips | transactional | 20 | 9 | Defined period during which a driver shares location for one trip, bound to the driver, trip, accepted assignment, vehicle and the consent evidence (Phase 16). |
 | `travel_packages` | catalogue | master | 17 | 3 | Configurable travel packages (e.g. hourly rental, multi-day). No price: pricing lives in tariffs. |

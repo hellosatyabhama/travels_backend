@@ -177,5 +177,5 @@ describe('migration rollback and reapplication on a disposable database', () => 
       await rb.destroy();
       await recreateDatabase(ROLLBACK_DB_NAME);
     }
-  });
+  }, 300_000); // reverting and re-applying every migration: about 60 s alone at 45 migrations, twice that under load. Bounded, assertions unchanged.
 });

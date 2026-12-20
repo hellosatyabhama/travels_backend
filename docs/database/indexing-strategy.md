@@ -1,6 +1,6 @@
 # Indexing strategy
 
-_Generated counts: 746 indexes (148 unique, 8 spatial GiST)._
+_Generated counts: 804 indexes (164 unique, 8 spatial GiST)._
 
 ## Principles
 
@@ -168,10 +168,14 @@ _Generated counts: 746 indexes (148 unique, 8 spatial GiST)._
 | credit_note_items | `ix_credit_note_items_invoice_item_id_fk` | `credit_note_items USING btree (invoice_item_id)` |
 | credit_note_items | `pk_credit_note_items` | `UNIQUE credit_note_items USING btree (id)` |
 | credit_note_items | `uq_credit_note_items_credit_note_line` | `UNIQUE credit_note_items USING btree (credit_note_id, line_number)` |
+| credit_notes | `ix_credit_notes_created_by_fk` | `credit_notes USING btree (created_by)` |
 | credit_notes | `ix_credit_notes_invoice` | `credit_notes USING btree (invoice_id)` |
+| credit_notes | `ix_credit_notes_issued_by_fk` | `credit_notes USING btree (issued_by)` |
 | credit_notes | `ix_credit_notes_pdf_file_id_fk` | `credit_notes USING btree (pdf_file_id)` |
 | credit_notes | `pk_credit_notes` | `UNIQUE credit_notes USING btree (id)` |
 | credit_notes | `uq_credit_notes_credit_note_number` | `UNIQUE credit_notes USING btree (credit_note_number)` |
+| credit_notes | `uq_credit_notes_idempotency_key` | `UNIQUE credit_notes USING btree (idempotency_key)` |
+| credit_notes | `uq_credit_notes_one_per_refund` | `UNIQUE credit_notes USING btree (refund_id) WHERE (refund_id IS NOT NULL)` |
 | credit_notes | `uq_credit_notes_sequence_value` | `UNIQUE credit_notes USING btree (invoice_sequence_id, sequence_value)` |
 | customer_addresses | `ix_customer_addresses_customer_live` | `customer_addresses USING btree (customer_id) WHERE (deleted_at IS NULL)` |
 | customer_addresses | `pk_customer_addresses` | `UNIQUE customer_addresses USING btree (id)` |
@@ -216,6 +220,8 @@ _Generated counts: 746 indexes (148 unique, 8 spatial GiST)._
 | driver_documents | `uq_driver_documents_one_approved_per_type` | `UNIQUE driver_documents USING btree (driver_id, document_type_id) WHERE (status = 'approved'::text)` |
 | driver_earnings | `ix_driver_earnings_commission_version_id_fk` | `driver_earnings USING btree (commission_version_id)` |
 | driver_earnings | `ix_driver_earnings_driver_status` | `driver_earnings USING btree (driver_id, status, earned_at DESC)` |
+| driver_earnings | `ix_driver_earnings_journal_id_fk` | `driver_earnings USING btree (journal_id)` |
+| driver_earnings | `ix_driver_earnings_reversal_journal_id_fk` | `driver_earnings USING btree (reversal_journal_id)` |
 | driver_earnings | `ix_driver_earnings_trip` | `driver_earnings USING btree (trip_id)` |
 | driver_earnings | `ix_driver_earnings_trip_completion_id_fk` | `driver_earnings USING btree (trip_completion_id)` |
 | driver_earnings | `pk_driver_earnings` | `UNIQUE driver_earnings USING btree (id)` |
@@ -268,6 +274,20 @@ _Generated counts: 746 indexes (148 unique, 8 spatial GiST)._
 | file_access_records | `ix_file_access_records_file_time` | `file_access_records USING btree (file_id, occurred_at DESC)` |
 | file_access_records | `ix_file_access_records_user_time` | `file_access_records USING btree (accessed_by, occurred_at DESC) WHERE (accessed_by IS NOT NULL)` |
 | file_access_records | `pk_file_access_records` | `UNIQUE file_access_records USING btree (id)` |
+| financial_exceptions | `ix_financial_exceptions_booking_id_fk` | `financial_exceptions USING btree (booking_id)` |
+| financial_exceptions | `ix_financial_exceptions_open` | `financial_exceptions USING btree (status, created_at) WHERE (status = ANY (ARRAY['open'::text, 'under_review'::text]))` |
+| financial_exceptions | `ix_financial_exceptions_reconciliation_run_id_fk` | `financial_exceptions USING btree (reconciliation_run_id)` |
+| financial_exceptions | `ix_financial_exceptions_resolved_by_fk` | `financial_exceptions USING btree (resolved_by)` |
+| financial_exceptions | `ix_financial_exceptions_source` | `financial_exceptions USING btree (source_type, source_id) WHERE (source_id IS NOT NULL)` |
+| financial_exceptions | `ix_financial_exceptions_trip_id_fk` | `financial_exceptions USING btree (trip_id)` |
+| financial_exceptions | `pk_financial_exceptions` | `UNIQUE financial_exceptions USING btree (id)` |
+| financial_exceptions | `uq_financial_exceptions_dedupe_key` | `UNIQUE financial_exceptions USING btree (dedupe_key)` |
+| financial_journals | `ix_financial_journals_actor_user_id_fk` | `financial_journals USING btree (actor_user_id)` |
+| financial_journals | `ix_financial_journals_source` | `financial_journals USING btree (source_type, source_id)` |
+| financial_journals | `pk_financial_journals` | `UNIQUE financial_journals USING btree (id)` |
+| financial_journals | `uq_financial_journals_idempotency_key` | `UNIQUE financial_journals USING btree (idempotency_key)` |
+| financial_journals | `uq_financial_journals_journal_ref` | `UNIQUE financial_journals USING btree (journal_ref)` |
+| financial_journals | `uq_financial_journals_reversal_of_journal_id` | `UNIQUE financial_journals USING btree (reversal_of_journal_id)` |
 | financial_ledger_entries | `ix_financial_ledger_entries_booking_id_fk` | `financial_ledger_entries USING btree (booking_id)` |
 | financial_ledger_entries | `ix_financial_ledger_entries_customer_id_fk` | `financial_ledger_entries USING btree (customer_id)` |
 | financial_ledger_entries | `ix_financial_ledger_entries_driver_time` | `financial_ledger_entries USING btree (driver_id, posted_at DESC) WHERE (driver_id IS NOT NULL)` |
@@ -276,6 +296,9 @@ _Generated counts: 746 indexes (148 unique, 8 spatial GiST)._
 | financial_ledger_entries | `ix_financial_ledger_entries_trip` | `financial_ledger_entries USING btree (trip_id) WHERE (trip_id IS NOT NULL)` |
 | financial_ledger_entries | `pk_financial_ledger_entries` | `UNIQUE financial_ledger_entries USING btree (id)` |
 | financial_ledger_entries | `uq_financial_ledger_entries_dedupe_key` | `UNIQUE financial_ledger_entries USING btree (dedupe_key)` |
+| financial_reconciliation_runs | `ix_financial_reconciliation_runs_recent` | `financial_reconciliation_runs USING btree (created_at DESC)` |
+| financial_reconciliation_runs | `ix_financial_reconciliation_runs_started_by_fk` | `financial_reconciliation_runs USING btree (started_by)` |
+| financial_reconciliation_runs | `pk_financial_reconciliation_runs` | `UNIQUE financial_reconciliation_runs USING btree (id)` |
 | fleet_partner_addresses | `gx_fleet_partner_addresses_location` | `fleet_partner_addresses USING gist (location) WHERE (location IS NOT NULL)` |
 | fleet_partner_addresses | `pk_fleet_partner_addresses` | `UNIQUE fleet_partner_addresses USING btree (id)` |
 | fleet_partner_addresses | `uq_fleet_partner_addresses_one_primary_per_type` | `UNIQUE fleet_partner_addresses USING btree (partner_id, address_type) WHERE (is_primary AND (deleted_at IS NULL))` |
@@ -288,7 +311,9 @@ _Generated counts: 746 indexes (148 unique, 8 spatial GiST)._
 | fleet_partner_documents | `uq_fleet_partner_documents_one_approved_per_type` | `UNIQUE fleet_partner_documents USING btree (partner_id, document_type_id) WHERE (status = 'approved'::text)` |
 | fleet_partner_earnings | `ix_fleet_partner_earnings_commission_version_id_fk` | `fleet_partner_earnings USING btree (commission_version_id)` |
 | fleet_partner_earnings | `ix_fleet_partner_earnings_driver_earning_id_fk` | `fleet_partner_earnings USING btree (driver_earning_id)` |
+| fleet_partner_earnings | `ix_fleet_partner_earnings_journal_id_fk` | `fleet_partner_earnings USING btree (journal_id)` |
 | fleet_partner_earnings | `ix_fleet_partner_earnings_partner_status` | `fleet_partner_earnings USING btree (fleet_partner_id, status, earned_at DESC)` |
+| fleet_partner_earnings | `ix_fleet_partner_earnings_reversal_journal_id_fk` | `fleet_partner_earnings USING btree (reversal_journal_id)` |
 | fleet_partner_earnings | `ix_fleet_partner_earnings_trip_id_fk` | `fleet_partner_earnings USING btree (trip_id)` |
 | fleet_partner_earnings | `pk_fleet_partner_earnings` | `UNIQUE fleet_partner_earnings USING btree (id)` |
 | fleet_partner_earnings | `uq_fleet_partner_earnings_partner_trip_version` | `UNIQUE fleet_partner_earnings USING btree (fleet_partner_id, trip_id, bill_version)` |
@@ -330,11 +355,17 @@ _Generated counts: 746 indexes (148 unique, 8 spatial GiST)._
 | invoice_tax_components | `pk_invoice_tax_components` | `UNIQUE invoice_tax_components USING btree (id)` |
 | invoices | `ix_invoices_booking` | `invoices USING btree (booking_id)` |
 | invoices | `ix_invoices_buyer_billing_profile_id_fk` | `invoices USING btree (buyer_billing_profile_id)` |
+| invoices | `ix_invoices_created_by_fk` | `invoices USING btree (created_by)` |
 | invoices | `ix_invoices_customer_time` | `invoices USING btree (customer_id, issued_at DESC)` |
+| invoices | `ix_invoices_issued_by_fk` | `invoices USING btree (issued_by)` |
 | invoices | `ix_invoices_issuer_billing_profile_id_fk` | `invoices USING btree (issuer_billing_profile_id)` |
 | invoices | `ix_invoices_pdf_file_id_fk` | `invoices USING btree (pdf_file_id)` |
+| invoices | `ix_invoices_status_time` | `invoices USING btree (status, created_at DESC, id)` |
+| invoices | `ix_invoices_tax_policy_version_id_fk` | `invoices USING btree (tax_policy_version_id)` |
+| invoices | `ix_invoices_time` | `invoices USING btree (created_at DESC, id)` |
 | invoices | `pk_invoices` | `UNIQUE invoices USING btree (id)` |
 | invoices | `uq_invoices_invoice_number` | `UNIQUE invoices USING btree (invoice_number)` |
+| invoices | `uq_invoices_one_draft_per_booking_version` | `UNIQUE invoices USING btree (booking_id, invoice_type, final_bill_version) WHERE (status = 'draft'::text)` |
 | invoices | `uq_invoices_one_issued_per_booking_version` | `UNIQUE invoices USING btree (booking_id, invoice_type, final_bill_version) WHERE (status = 'issued'::text)` |
 | invoices | `uq_invoices_sequence_value` | `UNIQUE invoices USING btree (invoice_sequence_id, sequence_value)` |
 | legal_documents | `ex_legal_documents_no_overlapping_published` | `legal_documents USING gist (doc_type, language, tstzrange(effective_from, effective_until, '[)'::text)) WHERE (status = 'published'::text)` |
@@ -429,13 +460,19 @@ _Generated counts: 746 indexes (148 unique, 8 spatial GiST)._
 | payment_transactions | `ix_payment_transactions_time` | `payment_transactions USING btree (occurred_at)` |
 | payment_transactions | `pk_payment_transactions` | `UNIQUE payment_transactions USING btree (id)` |
 | payment_transactions | `uq_payment_transactions_provider_transaction` | `UNIQUE payment_transactions USING btree (provider, provider_transaction_id)` |
+| payout_accounts | `ix_payout_accounts_verified_by_fk` | `payout_accounts USING btree (verified_by)` |
 | payout_accounts | `pk_payout_accounts` | `UNIQUE payout_accounts USING btree (id)` |
+| payout_accounts | `uq_payout_accounts_live_identifier_driver` | `UNIQUE payout_accounts USING btree (driver_id, identifier_hash) WHERE ((driver_id IS NOT NULL) AND (identifier_hash IS NOT NULL) AND (status <> 'disabled'::text) AND (deleted_at IS NULL))` |
+| payout_accounts | `uq_payout_accounts_live_identifier_partner` | `UNIQUE payout_accounts USING btree (fleet_partner_id, identifier_hash) WHERE ((fleet_partner_id IS NOT NULL) AND (identifier_hash IS NOT NULL) AND (status <> 'disabled'::text) AND (deleted_at IS NULL))` |
 | payout_accounts | `uq_payout_accounts_one_default_per_driver` | `UNIQUE payout_accounts USING btree (driver_id) WHERE (is_default AND (driver_id IS NOT NULL) AND (deleted_at IS NULL))` |
 | payout_accounts | `uq_payout_accounts_one_default_per_partner` | `UNIQUE payout_accounts USING btree (fleet_partner_id) WHERE (is_default AND (fleet_partner_id IS NOT NULL) AND (deleted_at IS NULL))` |
 | payout_items | `ix_payout_items_payout` | `payout_items USING btree (payout_id)` |
 | payout_items | `pk_payout_items` | `UNIQUE payout_items USING btree (id)` |
 | payout_items | `uq_payout_items_driver_earning_once` | `UNIQUE payout_items USING btree (driver_earning_id) WHERE ((driver_earning_id IS NOT NULL) AND (status = 'included'::text))` |
 | payout_items | `uq_payout_items_partner_earning_once` | `UNIQUE payout_items USING btree (fleet_partner_earning_id) WHERE ((fleet_partner_earning_id IS NOT NULL) AND (status = 'included'::text))` |
+| payout_provider_events | `ix_payout_provider_events_payout` | `payout_provider_events USING btree (payout_id) WHERE (payout_id IS NOT NULL)` |
+| payout_provider_events | `pk_payout_provider_events` | `UNIQUE payout_provider_events USING btree (id)` |
+| payout_provider_events | `uq_payout_provider_events_provider_event` | `UNIQUE payout_provider_events USING btree (provider, provider_event_id)` |
 | payout_status_history | `ix_payout_status_history_actor_user_id_fk` | `payout_status_history USING btree (actor_user_id)` |
 | payout_status_history | `ix_payout_status_history_parent_time` | `payout_status_history USING btree (payout_id, occurred_at)` |
 | payout_status_history | `pk_payout_status_history` | `UNIQUE payout_status_history USING btree (id)` |
@@ -444,9 +481,13 @@ _Generated counts: 746 indexes (148 unique, 8 spatial GiST)._
 | payout_transactions | `uq_payout_transactions_provider_transaction` | `UNIQUE payout_transactions USING btree (provider, provider_transaction_id) WHERE (provider_transaction_id IS NOT NULL)` |
 | payouts | `ix_payouts_account_status` | `payouts USING btree (payout_account_id, status)` |
 | payouts | `ix_payouts_approved_by_fk` | `payouts USING btree (approved_by)` |
-| payouts | `ix_payouts_open` | `payouts USING btree (status, created_at) WHERE (status = ANY (ARRAY['draft'::text, 'approved'::text, 'submitted'::text, 'processing'::text]))` |
+| payouts | `ix_payouts_journal_id_fk` | `payouts USING btree (journal_id)` |
+| payouts | `ix_payouts_open` | `payouts USING btree (status, created_at) WHERE (status = ANY (ARRAY['draft'::text, 'under_review'::text, 'approved'::text, 'submitted'::text, 'processing'::text, 'processing_unknown'::text, 'reconciliation_required'::text]))` |
 | payouts | `ix_payouts_requested_by_fk` | `payouts USING btree (requested_by)` |
+| payouts | `ix_payouts_reviewed_by_fk` | `payouts USING btree (reviewed_by)` |
 | payouts | `pk_payouts` | `UNIQUE payouts USING btree (id)` |
+| payouts | `uq_payouts_idempotency_key` | `UNIQUE payouts USING btree (idempotency_key)` |
+| payouts | `uq_payouts_one_live_per_settlement` | `UNIQUE payouts USING btree (settlement_id) WHERE ((settlement_id IS NOT NULL) AND (status <> ALL (ARRAY['failed'::text, 'cancelled'::text, 'rejected'::text])))` |
 | payouts | `uq_payouts_payout_reference` | `UNIQUE payouts USING btree (payout_reference)` |
 | payouts | `uq_payouts_provider_reference` | `UNIQUE payouts USING btree (provider, provider_reference) WHERE (provider_reference IS NOT NULL)` |
 | permissions | `pk_permissions` | `UNIQUE permissions USING btree (id)` |
@@ -590,6 +631,17 @@ _Generated counts: 746 indexes (148 unique, 8 spatial GiST)._
 | setting_versions | `ix_setting_versions_changed_by_fk` | `setting_versions USING btree (changed_by)` |
 | setting_versions | `pk_setting_versions` | `UNIQUE setting_versions USING btree (id)` |
 | setting_versions | `uq_setting_versions_setting_version` | `UNIQUE setting_versions USING btree (setting_id, version_number)` |
+| settlement_items | `ix_settlement_items_settlement` | `settlement_items USING btree (settlement_id)` |
+| settlement_items | `pk_settlement_items` | `UNIQUE settlement_items USING btree (id)` |
+| settlement_items | `uq_settlement_items_driver_earning_once` | `UNIQUE settlement_items USING btree (driver_earning_id) WHERE ((driver_earning_id IS NOT NULL) AND (status = 'active'::text))` |
+| settlement_items | `uq_settlement_items_partner_earning_once` | `UNIQUE settlement_items USING btree (fleet_partner_earning_id) WHERE ((fleet_partner_earning_id IS NOT NULL) AND (status = 'active'::text))` |
+| settlements | `ix_settlements_approved_by_fk` | `settlements USING btree (approved_by)` |
+| settlements | `ix_settlements_created_by_fk` | `settlements USING btree (created_by)` |
+| settlements | `ix_settlements_driver` | `settlements USING btree (driver_id, status) WHERE (driver_id IS NOT NULL)` |
+| settlements | `ix_settlements_open` | `settlements USING btree (status, created_at) WHERE (status = ANY (ARRAY['draft'::text, 'approved'::text]))` |
+| settlements | `ix_settlements_partner` | `settlements USING btree (fleet_partner_id, status) WHERE (fleet_partner_id IS NOT NULL)` |
+| settlements | `pk_settlements` | `UNIQUE settlements USING btree (id)` |
+| settlements | `uq_settlements_settlement_reference` | `UNIQUE settlements USING btree (settlement_reference)` |
 | sos_alerts | `ix_sos_alerts_acknowledged_by_fk` | `sos_alerts USING btree (acknowledged_by)` |
 | sos_alerts | `ix_sos_alerts_booking_id_fk` | `sos_alerts USING btree (booking_id)` |
 | sos_alerts | `ix_sos_alerts_open` | `sos_alerts USING btree (triggered_at) WHERE (status = ANY (ARRAY['triggered'::text, 'acknowledged'::text]))` |
@@ -659,6 +711,12 @@ _Generated counts: 746 indexes (148 unique, 8 spatial GiST)._
 | tariff_versions | `ix_tariff_versions_published_by_fk` | `tariff_versions USING btree (published_by)` |
 | tariff_versions | `pk_tariff_versions` | `UNIQUE tariff_versions USING btree (id)` |
 | tariff_versions | `uq_tariff_versions_plan_version` | `UNIQUE tariff_versions USING btree (tariff_plan_id, version_number)` |
+| tax_policy_versions | `ex_tax_policy_versions_no_overlap_published` | `tax_policy_versions USING gist (validity) WHERE (status = 'published'::text)` |
+| tax_policy_versions | `ix_tax_policy_versions_created_by_fk` | `tax_policy_versions USING btree (created_by)` |
+| tax_policy_versions | `ix_tax_policy_versions_published_by_fk` | `tax_policy_versions USING btree (published_by)` |
+| tax_policy_versions | `ix_tax_policy_versions_supplier_billing_profile_id_fk` | `tax_policy_versions USING btree (supplier_billing_profile_id)` |
+| tax_policy_versions | `pk_tax_policy_versions` | `UNIQUE tax_policy_versions USING btree (id)` |
+| tax_policy_versions | `uq_tax_policy_versions_version_number` | `UNIQUE tax_policy_versions USING btree (version_number)` |
 | tax_rates | `ex_tax_rates_no_overlap_active` | `tax_rates USING gist (code, validity) WHERE (status = 'active'::text)` |
 | tax_rates | `pk_tax_rates` | `UNIQUE tax_rates USING btree (id)` |
 | tax_rates | `uq_tax_rates_code_from` | `UNIQUE tax_rates USING btree (code, effective_from)` |

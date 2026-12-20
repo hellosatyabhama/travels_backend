@@ -109,7 +109,7 @@ describe('seed data', () => {
     const leaks = await ds.query(
       `SELECT r.code, p.code AS permission FROM role_permissions rp JOIN roles r ON r.id = rp.role_id JOIN permissions p ON p.id = rp.permission_id
         WHERE r.code IN ('CUSTOMER','DRIVER') AND (p.resource IN ('roles','audit','settings','payouts','refunds','tariffs','users') OR p.action IN ('manage','approve'))
-          AND p.code NOT IN ('availability:manage_own','profile:manage')`,
+          AND p.code NOT IN ('availability:manage_own','profile:manage','payouts:read_own','payouts:request_own','payout_accounts:manage_own')`,
     );
     expect(leaks).toEqual([]);
     const total = (await ds.query(`SELECT count(*)::int n FROM permissions`))[0].n;

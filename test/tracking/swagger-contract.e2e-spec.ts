@@ -26,7 +26,7 @@ describe('OpenAPI contract of tracking (Phase 16)', () => {
     // eslint-disable-next-line no-console
     console.log(`OPENAPI paths=${paths} operations=${ops} tracking=${tracking.length}`);
     expect(tracking).toHaveLength(E.length);
-    expect(ops).toBe(352 + E.length + 23); // the Phase 15 baseline, the Phase 16 operations, and the 23 Phase 17 notification operations
+    expect(ops).toBe(352 + E.length + 23 + 75); // the Phase 15 baseline, the Phase 16 operations, the 23 Phase 17 notification operations and the 75 Phase 18 finance operations
   });
 
   it('documents every tracking endpoint with a summary, a tag, bearer security and a typed success response', () => {

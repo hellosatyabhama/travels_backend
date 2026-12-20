@@ -4,6 +4,7 @@ import type { Relation } from 'typeorm';
 import type { PayoutAccountAccountType, PayoutAccountStatus } from '../enums/payouts.enum';
 import { DriverProfile } from '../../drivers/entities/driver-profile.entity';
 import { FleetPartner } from '../../fleet/entities/fleet-partner.entity';
+import { User } from '../../users/entities/user.entity';
 
 /** Beneficiary accounts. Account numbers / UPI IDs are encrypted and excluded from default selection. */
 @Entity('payout_accounts')
@@ -57,6 +58,16 @@ export class PayoutAccount {
 
   @Column({ name: 'is_default', type: 'boolean' })
   isDefault: boolean;
+
+  @Column({ name: 'identifier_hash', type: 'varchar', length: 64, nullable: true })
+  identifierHash: string | null;
+
+  @Column({ name: 'verified_by', type: 'uuid', nullable: true })
+  verifiedBy: string | null;
+
+  @ManyToOne(() => User, { onDelete: 'RESTRICT', nullable: true })
+  @JoinColumn({ name: 'verified_by', foreignKeyConstraintName: 'fk_payout_accounts_verified_by' })
+  verifiedByRef: Relation<User> | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;

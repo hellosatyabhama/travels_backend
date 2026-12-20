@@ -44,6 +44,7 @@ import { AssignmentsModule } from './modules/assignments/assignments.module';
 import { TripsModule } from './modules/trips/trips.module';
 import { TrackingModule } from './modules/tracking/tracking.module';
 import { BillingModule } from './modules/billing/billing.module';
+import { FinanceCoreModule } from './modules/finance/finance-core.module';
 import { InvoicesModule } from './modules/invoices/invoices.module';
 import { EarningsModule } from './modules/earnings/earnings.module';
 import { PayoutsModule } from './modules/payouts/payouts.module';
@@ -107,6 +108,7 @@ import { IdempotencyModule } from './infrastructure/idempotency/idempotency.modu
     CancellationsModule,
     PaymentsModule,
     RefundsModule,
+    FinanceCoreModule,
     ReconciliationModule,
     FleetModule,
     CommercialModule,

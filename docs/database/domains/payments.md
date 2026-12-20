@@ -1,11 +1,31 @@
 # Payments, refunds and reconciliation
 
-_Generated: 12 tables. See the [data dictionary](../data-dictionary.md) for every column._
+_Generated: 14 tables. See the [data dictionary](../data-dictionary.md) for every column._
 
 ## ERD
 
 ```mermaid
 erDiagram
+  financial_exceptions {
+    uuid id
+    text exception_type
+    text severity
+    text status
+    varchar dedupe_key
+    varchar source_type
+    uuid source_id
+    uuid booking_id
+  }
+  financial_reconciliation_runs {
+    uuid id
+    text run_type
+    text status
+    uuid started_by
+    int4 checks_run
+    int4 exceptions_raised
+    timestamptz completed_at
+    jsonb summary
+  }
   payment_allocations {
     uuid id
     uuid payment_transaction_id
@@ -125,6 +145,7 @@ erDiagram
     jsonb payload
     text processing_status
   }
+  financial_reconciliation_runs ||--o{ financial_exceptions : "reconciliation_run_id"
   payment_transactions ||--o{ payment_allocations : "payment_transaction_id"
   payment_orders ||--o{ payment_attempts : "payment_order_id"
   payment_orders ||--o{ payment_exceptions : "payment_order_id"
@@ -144,6 +165,8 @@ erDiagram
 
 | Table | Kind | Purpose |
 |---|---|---|
+| `financial_exceptions` | transactional | Financial exceptions: blocked operations (missing policy or configuration) and reconciliation discrepancies. Resolved only through an authorised, audited action; records are never silently corrected. |
+| `financial_reconciliation_runs` | transactional | Read-only financial reconciliation runs. A run records what was checked and which exceptions it raised; it never changes financial records. |
 | `payment_allocations` | transactional | Allocation of a captured payment to a booking. One allocation per transaction makes duplicate callbacks harmless (AC-05). |
 | `payment_attempts` | transactional | Individual attempts to pay an order (retries, method switches). |
 | `payment_exceptions` | transactional | Phase 14: cases for money that could not be applied normally (late, excess, duplicate, mismatched or unsettled captures). Never deleted; closing needs a reason. |
@@ -159,6 +182,10 @@ erDiagram
 
 ## Cross-domain references
 
+- `financial_exceptions` references `bookings`
+- `financial_exceptions` references `trips`
+- `financial_exceptions` references `users`
+- `financial_reconciliation_runs` references `users`
 - `payment_allocations` references `bookings`
 - `payment_exceptions` references `booking_change_requests`
 - `payment_exceptions` references `bookings`

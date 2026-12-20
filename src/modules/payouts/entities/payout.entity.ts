@@ -3,7 +3,9 @@ import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGenerat
 import type { Relation } from 'typeorm';
 import { bigintTransformer } from '../../../database/transformers/bigint.transformer';
 import type { PayoutStatus } from '../enums/payouts.enum';
+import { FinancialJournal } from '../../earnings/entities/financial-journal.entity';
 import { PayoutAccount } from './payout-account.entity';
+import { Settlement } from './settlement.entity';
 import { User } from '../../users/entities/user.entity';
 
 /** Payout requests with maker-checker approval. */
@@ -65,6 +67,45 @@ export class Payout {
 
   @Column({ name: 'completed_at', type: 'timestamptz', nullable: true })
   completedAt: Date | null;
+
+  @Column({ name: 'settlement_id', type: 'uuid', nullable: true })
+  settlementId: string | null;
+
+  @ManyToOne(() => Settlement, { onDelete: 'RESTRICT', nullable: true })
+  @JoinColumn({ name: 'settlement_id', foreignKeyConstraintName: 'fk_payouts_settlement_id' })
+  settlement: Relation<Settlement> | null;
+
+  @Column({ name: 'destination_snapshot', type: 'jsonb' })
+  destinationSnapshot: Record<string, unknown>;
+
+  @Column({ name: 'idempotency_key', type: 'varchar', length: 200, nullable: true })
+  idempotencyKey: string | null;
+
+  @Column({ name: 'attempt_count', type: 'integer' })
+  attemptCount: number;
+
+  @Column({ name: 'locked_until', type: 'timestamptz', nullable: true })
+  lockedUntil: Date | null;
+
+  @Column({ name: 'unknown_since', type: 'timestamptz', nullable: true })
+  unknownSince: Date | null;
+
+  @Column({ name: 'reviewed_by', type: 'uuid', nullable: true })
+  reviewedBy: string | null;
+
+  @ManyToOne(() => User, { onDelete: 'RESTRICT', nullable: true })
+  @JoinColumn({ name: 'reviewed_by', foreignKeyConstraintName: 'fk_payouts_reviewed_by' })
+  reviewedByRef: Relation<User> | null;
+
+  @Column({ name: 'reviewed_at', type: 'timestamptz', nullable: true })
+  reviewedAt: Date | null;
+
+  @Column({ name: 'journal_id', type: 'uuid', nullable: true })
+  journalId: string | null;
+
+  @ManyToOne(() => FinancialJournal, { onDelete: 'RESTRICT', nullable: true })
+  @JoinColumn({ name: 'journal_id', foreignKeyConstraintName: 'fk_payouts_journal_id' })
+  journal: Relation<FinancialJournal> | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;

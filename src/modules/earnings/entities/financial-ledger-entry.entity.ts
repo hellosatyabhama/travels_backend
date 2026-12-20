@@ -6,6 +6,7 @@ import type { FinancialLedgerEntryAccountType, FinancialLedgerEntryDirection, Fi
 import { Booking } from '../../bookings/entities/booking.entity';
 import { CustomerProfile } from '../../customers/entities/customer-profile.entity';
 import { DriverProfile } from '../../drivers/entities/driver-profile.entity';
+import { FinancialJournal } from './financial-journal.entity';
 import { FleetPartner } from '../../fleet/entities/fleet-partner.entity';
 import { Trip } from '../../trips/entities/trip.entity';
 
@@ -17,6 +18,10 @@ export class FinancialLedgerEntry {
 
   @Column({ name: 'journal_id', type: 'uuid' })
   journalId: string;
+
+  @ManyToOne(() => FinancialJournal, { onDelete: 'RESTRICT', nullable: false })
+  @JoinColumn({ name: 'journal_id', foreignKeyConstraintName: 'fk_financial_ledger_entries_journal_id' })
+  journal: Relation<FinancialJournal>;
 
   @Column({ name: 'account_type', type: 'text' })
   accountType: FinancialLedgerEntryAccountType;

@@ -17,7 +17,9 @@ export type SensitiveFieldId =
   | 'vehicle_document.document_number'
   | 'driver_document.document_number'
   | 'driver_profile.licence_number'
-  | 'device_token.token';
+  | 'device_token.token'
+  | 'payout_account.account_number'
+  | 'payout_account.upi_id';
 
 export interface SensitiveFieldDef {
   id: SensitiveFieldId;
@@ -72,6 +74,19 @@ export const SENSITIVE_FIELDS: Record<SensitiveFieldId, SensitiveFieldDef> = {
     encryptedColumn: 'token_encrypted', last4Column: 'token_last4', blindIndexColumn: 'token_hash', maskPrefix: '********', minLengthForTail: 20,
     // Provider tokens are opaque; only hygiene is enforced (no whitespace/control characters, 20-4096 chars).
     normalize(raw) { const v = base(raw, 'Push token').trim(); if (v.length < 20 || v.length > 4096 || /\s/.test(v)) throw invalid('Push token'); return v; },
+  },
+  // Payout destinations (Phase 18). Encrypted at rest, masked everywhere, never logged or written to an outbox payload. The blind index (identifier_hash) enforces
+  // "one live destination per beneficiary and identifier"; the same column serves both kinds because a destination holds exactly one identifier.
+  'payout_account.account_number': {
+    id: 'payout_account.account_number', entity: 'payout_account', column: 'account_number', label: 'Account number', table: 'payout_accounts',
+    encryptedColumn: 'account_number_encrypted', last4Column: 'account_last4', blindIndexColumn: 'identifier_hash', maskPrefix: '********', minLengthForTail: 4,
+    // Engineering hygiene only (digits, 6-24): bank formats differ and no official rule has been supplied.
+    normalize(raw) { const v = base(raw, 'Account number').replace(/[\s-]/g, ''); if (!/^[0-9]{6,24}$/.test(v)) throw invalid('Account number'); return v; },
+  },
+  'payout_account.upi_id': {
+    id: 'payout_account.upi_id', entity: 'payout_account', column: 'upi_id', label: 'UPI ID', table: 'payout_accounts',
+    encryptedColumn: 'upi_id_encrypted', last4Column: 'account_last4', blindIndexColumn: 'identifier_hash', maskPrefix: '********', minLengthForTail: 4,
+    normalize(raw) { const v = base(raw, 'UPI ID').trim().toLowerCase(); if (!/^[a-z0-9._-]{2,64}@[a-z][a-z0-9]{1,31}$/.test(v)) throw invalid('UPI ID'); return v; },
   },
 };
 
