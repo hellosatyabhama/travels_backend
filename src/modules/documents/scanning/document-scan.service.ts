@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { returnedRows } from '../../auth/crypto/db-rows';
 import { STORAGE_PROVIDER } from '../../../infrastructure/storage/interfaces/storage-provider.interface';
@@ -35,7 +35,7 @@ const backoffSeconds = (attempt: number) => Math.min(3600, 60 * 2 ** Math.max(0,
  *  - Logs carry counts, codes and ids only.
  */
 @Injectable()
-export class DocumentScanService implements OnApplicationBootstrap, OnModuleDestroy {
+export class DocumentScanService implements OnModuleInit, OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(DocumentScanService.name);
   private readonly gate = new BoundedGate('SCAN_BUSY');
   private timer?: NodeJS.Timeout;
@@ -51,13 +51,17 @@ export class DocumentScanService implements OnApplicationBootstrap, OnModuleDest
     @Inject(STORAGE_PROVIDER) private readonly storage: StorageProvider,
   ) {}
 
-  onApplicationBootstrap(): void {
+  /** Registered in onModuleInit so the consumer always exists before the outbox router/worker bootstraps. */
+  onModuleInit(): void {
     this.registry.register({
       name: 'document-scan',
       eventTypes: [DOCUMENT_EVENTS.scanRequested],
       enabled: this.cfg.scan.workerEnabled,
       handle: async (job) => { await this.handle(job.data as OutboxJobData); },
     });
+  }
+
+  onApplicationBootstrap(): void {
     if (this.cfg.scan.workerEnabled && this.cfg.scan.sweepEnabled) {
       this.timer = setInterval(() => { void this.sweep(); }, this.cfg.scan.sweepSeconds * 1000);
       this.timer.unref();
@@ -107,8 +111,7 @@ export class DocumentScanService implements OnApplicationBootstrap, OnModuleDest
     const claimed = returnedRows<{ storage_key: string; sha256: string; scan_attempts: number }>(await this.ds.query(
       `UPDATE stored_files SET scan_attempts = scan_attempts + 1, scan_lease_until = now() + make_interval(secs => $2)
         WHERE id = $1 AND deleted_at IS NULL AND category = ANY($3)
-          AND (scan_status = 'pending' OR (scan_status = 'failed' AND scan_next_attempt_at IS NOT NULL))
-          AND (scan_next_attempt_at IS NULL OR scan_next_attempt_at <= now())
+          AND (scan_status = 'pending' OR (scan_status = 'failed' AND scan_next_attempt_at IS NOT NULL AND scan_next_attempt_at <= now()))
           AND (scan_lease_until IS NULL OR scan_lease_until < now())
       RETURNING storage_key, sha256, scan_attempts`,
       [fileId, leaseSeconds, DOC_CATEGORIES],
@@ -206,11 +209,14 @@ export class DocumentScanService implements OnApplicationBootstrap, OnModuleDest
         const due = await this.ds.query(
           `SELECT id FROM stored_files
             WHERE deleted_at IS NULL AND category = ANY($1)
-              AND ((scan_status = 'pending' AND (scan_next_attempt_at IS NULL OR scan_next_attempt_at <= now()) AND created_at < now() - interval '30 seconds')
+              AND ((scan_status = 'pending' AND created_at < now() - interval '30 seconds')
                 OR (scan_status = 'failed' AND scan_next_attempt_at IS NOT NULL AND scan_next_attempt_at <= now()))
               AND (scan_lease_until IS NULL OR scan_lease_until < now())
+              AND NOT EXISTS (SELECT 1 FROM outbox_events o
+                               WHERE o.event_type = $3 AND o.aggregate_type = 'stored_file' AND o.aggregate_id = stored_files.id::text
+                                 AND (o.status = 'pending' OR o.created_at > now() - make_interval(secs => $4)))
             ORDER BY created_at LIMIT $2`,
-          [DOC_CATEGORIES, this.cfg.scan.sweepBatch],
+          [DOC_CATEGORIES, this.cfg.scan.sweepBatch, DOCUMENT_EVENTS.scanRequested, this.cfg.scan.leaseSeconds],
         );
         for (const { id } of due) await this.requestScan(id);
         return due.length;
@@ -222,10 +228,12 @@ export class DocumentScanService implements OnApplicationBootstrap, OnModuleDest
     }
   }
 
-  /** Publishes a scan request (own transaction). The throttle bump keeps a slow queue from collecting duplicates. */
+  /**
+   * Publishes a scan request (own transaction). Duplicates are bounded by the sweep query (no new request while an unpublished or
+   * recent scan_requested outbox event exists for the file), NOT by stamping scan_next_attempt_at, which is retry backoff only.
+   */
   private async requestScan(fileId: string): Promise<void> {
     await this.ds.transaction(async (m) => {
-      await m.query(`UPDATE stored_files SET scan_next_attempt_at = now() + make_interval(secs => $2) WHERE id = $1 AND scan_status IN ('pending','failed')`, [fileId, this.cfg.scan.leaseSeconds]);
       await this.audit.publish(m, DOCUMENT_EVENTS.scanRequested, 'stored_file', fileId, { fileId });
     });
   }
